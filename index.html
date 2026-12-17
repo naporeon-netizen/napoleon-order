@@ -440,6 +440,7 @@ function core(S, now, q) {
 <script>
 {
 const $=(s,r=document)=>r.querySelector(s), E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const N=s=>E(s)+(/^\d+$/.test(s)?'番':'');
 const yen=n=>Number(n).toLocaleString('ja-JP')+'円', H=new URLSearchParams(location.hash.slice(1)), DEMO=!API;
 const pic=m=>PHOTOS[m.photo]||(/^https:\/\//.test(m.photo)?m.photo:'');
 const uid=()=>'O'+Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -503,7 +504,7 @@ function drawC(){
  if(!C.bye)ate=[...new Set(d.lines.filter(l=>l.st!=='取消').map(l=>l.name))].slice(0,10);
  const key=d.t+d.ses;if(key!==cartKey){cartKey=key;const s=keep.get('napo-cart');cart=s&&s.key===key?s.cart:[];oid=s&&s.key===key?s.oid:uid();adult=false;rev='';R=rnew();noAsk=false;said={};C.modal=null}
  if(LINE_ID&&d.ses&&!H.get('s')&&!keep.get('napo-line')&&keep.get('napo-gate')!==key&&!d.lines.length){const p=d.menu.find(m=>m.name==='月見つくね');
-  r.innerHTML=`<header><h1 class="min">やき鳥 ナポレオン</h1><b>${E(d.t)}番卓</b></header><div class="body gate">${p&&pic(p)?`<img src="${E(pic(p))}" alt="月見つくね">`:''}<div><h2 class="min">${E(LINE_OFFER)}</h2><p>${E(LINE_NOTE)}</p><a class="go" href="${LINE_URL}" target="_blank" rel="noopener" data-a="line">LINEで登録して注文する</a><button class="sec" data-a="skip">登録せずに注文する</button><p class="note">登録したあとは、この画面に戻るとメニューが開いています。</p></div></div>`;return}
+  r.innerHTML=`<header><h1 class="min">やき鳥 ナポレオン</h1><b>${N(d.t)}卓</b></header><div class="body gate">${p&&pic(p)?`<img src="${E(pic(p))}" alt="月見つくね">`:''}<div><h2 class="min">${E(LINE_OFFER)}</h2><p>${E(LINE_NOTE)}</p><a class="go" href="${LINE_URL}" target="_blank" rel="noopener" data-a="line">LINEで登録して注文する</a><button class="sec" data-a="skip">登録せずに注文する</button><p class="note">登録したあとは、この画面に戻るとメニューが開いています。</p></div></div>`;return}
  const pos=$('.body',r)?.scrollTop||0,cats=[...new Set(d.menu.map(m=>m.cat))],sold='<span class="tag" style="background:var(--ink)">売り切れ</span>';
  const tag=m=>m.st==='売切'?sold:m.held?'<span class="tag" style="background:var(--ink)">受付休止中</span>':m.tag?`<span class="tag">${E(m.tag)}</span>`:'';
  const at=m=>`data-a="item" data-id="${E(m.id)}" ${m.ok?'':'disabled'}`;
@@ -513,7 +514,7 @@ function drawC(){
   const p=a.filter(pic),h=p.shift(),o=a.filter(m=>!pic(m));
   return `<section data-c="${E(c)}">${h?`<button class="hero" ${at(h)}><img src="${E(pic(h))}" alt=""><div><span>${tag(h)}<strong class="min">${E(h.name)}</strong>${E(h.desc)}</span><b>${yen(h.price)}</b></div></button>`:''}${o.map(row).join('')}<div class="cards">${p.map(card).join('')}</div></section>`};
  const n=cart.reduce((a,c)=>a+c.qty,0);
- r.innerHTML=`<header><h1 class="min">やき鳥 ナポレオン</h1><b>${E(d.t)}番卓</b></header>${C.off?'<div class="off">電波が弱いようです。つなぎ直しています</div>':''}
+ r.innerHTML=`<header><h1 class="min">やき鳥 ナポレオン</h1><b>${N(d.t)}卓</b></header>${C.off?'<div class="off">電波が弱いようです。つなぎ直しています</div>':''}
  ${!d.ses?'<div class="off">受付前です。スタッフにお声がけください</div>':d.hold==='すべて'?'<div class="off">ただいまスマホ注文を止めています。ご注文はスタッフへどうぞ</div>':d.hold?'<div class="off">焼き台が混み合い、焼き物の受付を止めています</div>':''}
  <nav class="cats">${cats.map((c,i)=>`<button data-a="cat" data-c="${E(c)}" aria-current="${!i}">${E(c)}</button>`).join('')}</nav>
  <div class="body menu"><div class="wrap">${cats.map(sec).join('')}<p class="foot">価格はすべて税込です。食物アレルギーのある方は、ご注文の前にスタッフへお申し出ください。焼鳥は一本ずつ炭火で焼くため、少しお時間をいただきます。</p></div></div>
@@ -608,11 +609,11 @@ const open=()=>F.d.lines.filter(l=>l.st==='受付');
 function drawF(){
  const d=F.d,r=F.root;if(F.fatal||!d){r.innerHTML=`<div class="msg"><h2 class="min">${F.off?'つながりませんでした':'読み込んでいます'}</h2><p>${E(F.fatal||'')}</p></div>`;return}
  const ids=new Set([...d.lines.map(l=>l.oid),...d.calls.map(c=>c.id)]);if(seen&&[...ids].some(i=>!seen.has(i)))ding();seen=ids;
- const pos=$('.body',r)?.scrollTop||0,nx=$('nav',r)?.scrollLeft||0;
+ const ts=$('.toast',r),pos=$('.body',r)?.scrollTop||0,nx=$('nav',r)?.scrollLeft||0;
  r.innerHTML=`${F.off?'<div class="off" role="alert">通信が切れています。新しい注文が届いていません</div>':''}<nav>${['注文','卓・会計','品切れ','分析','QRコード'].map(t=>`<button data-a="tab" data-t="${t}" aria-current="${t===tab}">${t}${t==='注文'&&open().length?`<i>${open().length}</i>`:''}</button>`).join('')}</nav>
- <div class="calls">${d.calls.map(c=>`<button data-a="calldone" data-id="${E(c.id)}"><span>${E(c.t)}番　${E(c.kind)}（${mins(c.at)}分前）</span>対応した</button>`).join('')}</div>
+ <div class="calls">${d.calls.map(c=>`<button data-a="calldone" data-id="${E(c.id)}"><span>${N(c.t)}　${E(c.kind)}（${mins(c.at)}分前）</span>対応した</button>`).join('')}</div>
  <div class="body">${({'注文':ordV,'卓・会計':tblV,'品切れ':stkV,'分析':anaV,'QRコード':qrV})[tab]()}</div>`;
- $('.body',r).scrollTop=pos;$('nav',r).scrollLeft=nx;F.sheet()}
+ $('.body',r).scrollTop=pos;$('nav',r).scrollLeft=nx;if(ts)r.append(ts);F.sheet()}
 const totals=L=>{const m=new Map;for(const l of L){const k=l.name+(l.opt?'　'+l.opt:'');m.set(k,(m.get(k)||0)+l.qty)}return [...m].sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<span>${E(k)} ×${n}</span>`).join('')};
 const infoV=()=>`<p class="grp">人数</p><div class="qty"><button data-a="ppl" data-n="-1" aria-label="減らす">−</button><b>${ppl}</b><button data-a="ppl" data-n="1" aria-label="増やす">＋</button></div>${[['visit','ナポレオンは何回目'],...(info.visit==='はじめて'?[['src','来店のきっかけ']]:[]),['grp','どなたと']].map(([k,n])=>`<p class="grp">${n}<span style="font-weight:500;color:var(--sub)">（わかれば）</span></p><div class="pick">${ANS[k].map(o=>`<button data-a="inf" data-g="${k}" data-v="${o}" aria-pressed="${info[k]===o}">${o}</button>`).join('')}</div>`).join('')}`;
 const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—',per=r=>r.sp?yen(Math.round(r.sum/r.sp)):'—';
@@ -629,20 +630,20 @@ const holdV=()=>`<div class="top"><h2 class="min">スマホ注文の受付</h2>$
 const ordV=()=>{const g={};for(const l of open())if(place==='すべて'||l.place.includes(place))(g[l.oid]=g[l.oid]||[]).push(l);
  const T=Object.values(g).sort((a,b)=>a[0].at-b[0].at);
  return `<div class="tools">${['すべて','焼き場','厨房','ドリンク'].map(p=>`<button data-a="place" data-p="${p}" aria-pressed="${p===place}">${p}</button>`).join('')}${snd?'':'<button data-a="snd">通知音を出す</button>'}<button data-a="holdm" aria-pressed="${!!F.d.hold}">${F.d.hold?(F.d.hold==='すべて'?'全注文を停止中':'焼き物を停止中'):'混雑時に止める'}</button></div>${place==='焼き場'&&T.length?`<div class="tot">${totals(T.flat())}</div>`:''}
- ${T.length?`<div class="tks">${T.map(L=>`<article class="tk ${mins(L[0].at)>=15?'late':''}"><header><b>${E(L[0].t)}番</b><span>${mins(L[0].at)}分経過</span></header>${L.map(l=>`<button class="it" data-a="done" data-ids="${E(l.id)}"><span>${E(l.name)}${l.opt?`<small>${E(l.opt)}</small>`:''}</span><b>×${l.qty}</b></button>`).join('')}<button class="all" data-a="done" data-ids="${E(L.map(l=>l.id).join(' '))}">全部出した</button></article>`).join('')}</div><p class="note" style="color:#C9C0B2;padding:0 14px 20px">出した品をタップすると消えます。15分を過ぎると赤くなります。</p>`:'<div class="msg"><h2 class="min">未提供の注文はありません</h2></div>'}`};
-const tblV=()=>`<div class="tbs">${F.d.tables.map(t=>{const L=F.d.lines.filter(l=>l.ses===t.ses&&t.ses);return `<button class="tb ${t.ses?'on':''}" data-a="tb" data-t="${E(t.no)}"><strong>${E(t.no)}番</strong>${t.ses?`<small>${t.ppl}名・${mins(t.at)}分</small><b>${yen(sum(L))}</b>`:'<small>空席</small>'}</button>`}).join('')}</div>`;
+ ${T.length?`<div class="tks">${T.map(L=>`<article class="tk ${mins(L[0].at)>=15?'late':''}"><header><b>${N(L[0].t)}</b><span>${mins(L[0].at)}分経過</span></header>${L.map(l=>`<button class="it" data-a="done" data-ids="${E(l.id)}"><span>${E(l.name)}${l.opt?`<small>${E(l.opt)}</small>`:''}</span><b>×${l.qty}</b></button>`).join('')}<button class="all" data-a="done" data-ids="${E(L.map(l=>l.id).join(' '))}">全部出した</button></article>`).join('')}</div><p class="note" style="color:#C9C0B2;padding:0 14px 20px">出した品をタップすると消えます。15分を過ぎると赤くなります。</p>`:'<div class="msg"><h2 class="min">未提供の注文はありません</h2></div>'}`};
+const tblV=()=>`<div class="tbs">${F.d.tables.map(t=>{const L=F.d.lines.filter(l=>l.ses===t.ses&&t.ses);return `<button class="tb ${t.ses?'on':''}" data-a="tb" data-t="${E(t.no)}"><strong>${N(t.no)}</strong>${t.ses?`<small>${t.ppl}名・${mins(t.at)}分</small><b>${yen(sum(L))}</b>`:'<small>空席</small>'}</button>`}).join('')}</div>`;
 const stkV=()=>[...new Set(F.d.menu.map(m=>m.cat))].map(c=>`<h3 class="min">${E(c)}</h3>${F.d.menu.filter(m=>m.cat===c).map(m=>`<div class="st"><span>${E(m.name)}<small>${yen(m.price)}${m.hours?'・'+E(m.hours):''}</small></span><div class="seg">${['販売中','売切','非表示'].map(s=>`<button data-a="stock" data-id="${E(m.id)}" data-s="${s}" class="${s==='売切'?'r':''}" aria-pressed="${m.st===s}">${s}</button>`).join('')}</div></div>`).join('')}`).join('');
 const base=location.href.split('#')[0],link=t=>`${base}#t=${encodeURIComponent(t.no)}&k=${encodeURIComponent(t.key)}`;
 const qrV=()=>{if(DEMO)return '<div class="msg"><h2 class="min">卓ごとのQRコード</h2><p>お店用の設定が終わると、ここに全卓分のQRコードが並び、そのまま印刷できます。</p></div>';
- return `<div class="tools"><button data-a="print">印刷する</button></div><div class="qrs">${F.d.tables.map(t=>{const q=qrcode(0,'M');q.addData(link(t));q.make();return `<div class="qr"><strong>${E(t.no)}番</strong><img src="${q.createDataURL(6,12)}" alt="${E(t.no)}番のQRコード"><small>スマホで読み取ってご注文ください</small></div>`}).join('')}</div>`};
+ return `<div class="tools"><button data-a="print">印刷する</button></div><div class="qrs">${F.d.tables.map(t=>{const q=qrcode(0,'M');q.addData(link(t));q.make();return `<div class="qr"><strong>${N(t.no)}</strong><img src="${q.createDataURL(6,12)}" alt="${N(t.no)}のQRコード"><small>スマホで読み取ってご注文ください</small></div>`}).join('')}</div>`};
 const billSum=()=>{const t=F.d.tables.find(x=>x.no===tno);return sum(F.d.lines.filter(l=>l.ses===t.ses))};
 const tv=()=>{const t=F.d.tables.find(x=>x.no===tno),er=ferr?`<p class="err" role="alert">${E(ferr)}</p>`:'';
- if(!t.ses)return `<div class="top"><h2 class="min">${E(t.no)}番　着席</h2>${X}</div>${infoV()}${er}<div class="act"><button class="pri" data-a="open">注文の受付を始める</button></div>`;
+ if(!t.ses)return `<div class="top"><h2 class="min">${N(t.no)}　着席</h2>${X}</div>${infoV()}${er}<div class="act"><button class="pri" data-a="open">注文の受付を始める</button></div>`;
  const L=F.d.lines.filter(l=>l.ses===t.ses),un=L.filter(l=>l.st==='受付').length;
- if(sure==='close')return `<div class="top"><h2 class="min">${E(t.no)}番を会計済みにしますか</h2>${X}</div><div class="reg">Uレジに打つ金額（税込）<b>${yen(sum(L))}</b></div>${sum(L)?`<button class="tick" data-a="regi" aria-pressed="${regi===sum(L)}"><i>${regi===sum(L)?'✓':''}</i>Uレジに打ちました</button>`:''}<label class="grp" for="gross" style="display:block">お会計の総額<span style="font-weight:500;color:var(--sub)">（Uレジに出た金額・客単価の分析に使います）</span></label><input id="gross" inputmode="numeric" autocomplete="off" placeholder="例：13200" value="${E(gross)}">${un?`<p class="err">まだ出していない品が${un}件あります</p>`:''}<p class="note">口頭で受けた注文とクーポンの割引は、ここに入っていません。会計済みにすると、この卓は空席に戻り、お客さんのスマホからは注文できなくなります。</p>${er}<div class="act"><button class="sec" data-a="back">戻る</button><button class="pri" data-a="close" ${sum(L)&&regi!==sum(L)?'disabled':''}>会計済みにする</button></div>`;
- if(sure==='info')return `<div class="top"><h2 class="min">${E(t.no)}番のお客さん</h2>${X}</div>${infoV()}${er}<div class="act"><button class="sec" data-a="back">戻る</button><button class="pri" data-a="saveinf">保存する</button></div>`;
- if(sure==='move')return `<div class="top"><h2 class="min">${E(t.no)}番からの移動先</h2>${X}</div><div class="pick">${F.d.tables.filter(x=>!x.ses).map(x=>`<button data-a="move" data-t="${E(x.no)}">${E(x.no)}番</button>`).join('')}</div><p class="note">移動したら、お客さんに新しい卓のQRコードを読み取ってもらってください。</p>${er}<div class="act"><button class="sec" data-a="back">戻る</button></div>`;
- return `<div class="top"><h2 class="min">${E(t.no)}番　${t.ppl}名</h2>${X}</div><div class="hint" style="margin:0 0 6px"><span>${E([t.visit,t.src,t.grp].filter(Boolean).join('・')||'来店回数は未記入')}</span><button class="sec" data-a="editinf">書き直す</button></div>${L.map(l=>`<div class="ln" ${l.st==='取消'?'style="opacity:.5;text-decoration:line-through"':''}><span>${E(l.name)} ×${l.qty}<small>${E([l.opt,l.st].filter(Boolean).join('・'))}</small></span><b>${yen(l.price*l.qty)}</b><button class="sec" data-a="${l.st==='取消'?'uncancel':'cancel'}" data-id="${E(l.id)}">${l.st==='取消'?'戻す':'取消'}</button></div>`).join('')||'<p>まだ注文はありません。</p>'}
+ if(sure==='close')return `<div class="top"><h2 class="min">${N(t.no)}を会計済みにしますか</h2>${X}</div><div class="reg">Uレジに打つ金額（税込）<b>${yen(sum(L))}</b></div>${sum(L)?`<button class="tick" data-a="regi" aria-pressed="${regi===sum(L)}"><i>${regi===sum(L)?'✓':''}</i>Uレジに打ちました</button>`:''}<label class="grp" for="gross" style="display:block">お会計の総額<span style="font-weight:500;color:var(--sub)">（Uレジに出た金額・客単価の分析に使います）</span></label><input id="gross" inputmode="numeric" autocomplete="off" placeholder="例：13200" value="${E(gross)}">${un?`<p class="err">まだ出していない品が${un}件あります</p>`:''}<p class="note">口頭で受けた注文とクーポンの割引は、ここに入っていません。会計済みにすると、この卓は空席に戻り、お客さんのスマホからは注文できなくなります。</p>${er}<div class="act"><button class="sec" data-a="back">戻る</button><button class="pri" data-a="close" ${sum(L)&&regi!==sum(L)?'disabled':''}>会計済みにする</button></div>`;
+ if(sure==='info')return `<div class="top"><h2 class="min">${N(t.no)}のお客さん</h2>${X}</div>${infoV()}${er}<div class="act"><button class="sec" data-a="back">戻る</button><button class="pri" data-a="saveinf">保存する</button></div>`;
+ if(sure==='move')return `<div class="top"><h2 class="min">${N(t.no)}からの移動先</h2>${X}</div><div class="pick">${F.d.tables.filter(x=>!x.ses).map(x=>`<button data-a="move" data-t="${E(x.no)}">${N(x.no)}</button>`).join('')}</div><p class="note">移動したら、お客さんに新しい卓のQRコードを読み取ってもらってください。</p>${er}<div class="act"><button class="sec" data-a="back">戻る</button></div>`;
+ return `<div class="top"><h2 class="min">${N(t.no)}　${t.ppl}名</h2>${X}</div><div class="hint" style="margin:0 0 6px"><span>${E([t.visit,t.src,t.grp].filter(Boolean).join('・')||'来店回数は未記入')}</span><button class="sec" data-a="editinf">書き直す</button></div>${L.map(l=>`<div class="ln" ${l.st==='取消'?'style="opacity:.5;text-decoration:line-through"':''}><span>${E(l.name)} ×${l.qty}<small>${E([l.opt,l.st].filter(Boolean).join('・'))}</small></span><b>${yen(l.price*l.qty)}</b><button class="sec" data-a="${l.st==='取消'?'uncancel':'cancel'}" data-id="${E(l.id)}">${l.st==='取消'?'戻す':'取消'}</button></div>`).join('')||'<p>まだ注文はありません。</p>'}
  <div class="sum"><span>合計（税込）</span><b>${yen(sum(L))}</b></div><p class="note" style="margin-top:0">1人あたり ${yen(Math.round(sum(L)/(t.ppl||1)))}</p>${er}
  <div class="act" style="flex-wrap:wrap">${DEMO?`<button class="sec" data-a="as" data-t="${E(t.no)}">代わりに注文</button>`:`<a class="btn" target="_blank" rel="noopener" href="${E(link(t)+'&s=1')}">代わりに注文</a>`}<button class="sec" data-a="sure" data-s="move">卓を移動</button><button class="pri" data-a="sure" data-s="close">会計へ</button></div>`};
 F.root.addEventListener('input',e=>{if(e.target.id==='gross'){const v=e.target.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt()-65248)).replace(/\D/g,'').slice(0,8);e.target.value=gross=v}});
@@ -667,7 +668,7 @@ F.on=async(a,d,b)=>{
  else if(a==='regi'){const s=billSum();regi=regi===s?-1:s;F.sheet()}
  else if(a==='tb'){regi=-1;gross='';info={visit:'',src:'',grp:''};tno=d.t;sure='';ferr='';ppl=2;F.show(tv)}
  else if(a==='ppl'){ppl=Math.max(1,Math.min(60,ppl+ +d.n));F.sheet()}
- else if(a==='open')run({a:'open',t:tno,v:{...info,ppl}},()=>{F.modal=null;F.toast(tno+'番の受付を始めました')});
+ else if(a==='open')run({a:'open',t:tno,v:{...info,ppl}},()=>{F.modal=null;F.toast(N(tno)+'の受付を始めました')});
  else if(a==='sure'){sure=d.s;ferr='';F.sheet()}
  else if(a==='back'){sure='';ferr='';F.sheet()}
  else if(a==='cancel')mark([d.id],'取消');
