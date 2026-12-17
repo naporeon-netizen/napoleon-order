@@ -24,6 +24,8 @@ h1,h2,h3,p{margin:0}
 #demo p{flex:1 1 100%;font-weight:700;font-size:15px;line-height:1.35}#demo button{flex:1 1 auto;padding:0 6px;border:1.5px solid #fff;border-radius:4px;font-weight:700;white-space:nowrap;text-align:center}
 #demo button[aria-pressed=true]{background:#fff;color:#14304F}
 #staff>nav em{flex:none;align-self:center;font-style:normal;font-weight:700;background:var(--red);color:#fff;border-radius:4px;padding:3px 10px;margin:0 6px 0 4px;white-space:nowrap}
+#staff>nav .sw{min-height:34px;align-self:center;border:1.5px solid #8d8378;border-radius:4px;padding:0 10px;color:#fff;margin-right:6px}
+#demo #real{flex:1 1 100%;background:#9B1D1D;border-color:#fff;min-height:48px;font-size:16px;white-space:normal}#demo #toreal{background:#322B27;color:#fff}
 #apps{flex:1;min-height:0;display:flex}
 .app{flex:1;display:flex;flex-direction:column;position:relative;overflow:hidden;min-height:0}
 .app[hidden]{display:none}
@@ -109,6 +111,8 @@ textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px s
 .tk .it{display:flex;width:100%;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center;font-size:18px;font-weight:700;line-height:1.35}
 .it span{flex:1}.it small{display:block;font-size:15px;color:var(--red)}.it b{font-size:22px;white-space:nowrap}
 .all{width:100%;text-align:center;font-weight:700;background:var(--ink);color:#fff;min-height:50px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));align-items:start}.two>section+section{border-left:1px solid #7d7168}.two h3 b{background:var(--paper);color:var(--ink);border-radius:10px;padding:0 10px;margin-left:8px;font-family:'Zen Kaku Gothic New',sans-serif}.none{padding:10px 14px 20px;color:#C9C0B2}
+.tk.dr header{background:#A9CFE3;color:#14304F}.tk.dr.late header{background:var(--red);color:#fff}.tools button b{margin-left:6px}
 .tbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;padding:14px}
 .tb{border-radius:4px;padding:12px;min-height:112px;border:1.5px solid #7d7168;display:flex;flex-direction:column;justify-content:space-between}
 .tb strong{font-size:24px;line-height:1.1}.tb.on{background:var(--paper);color:var(--ink);border-color:var(--paper)}.tb b{font-size:19px}.tb small{font-size:14px}
@@ -121,7 +125,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px s
 @media print{html,body{height:auto;overflow:visible;display:block;background:#fff}#staff>nav,.tools,.calls,.off,.toast{display:none!important}.app,.body,#apps{display:block;overflow:visible;background:#fff}.qrs{grid-template-columns:repeat(3,1fr)}.qr{border:1px solid #999}}
 </style></head>
 <body>
-<div id="demo"><p>練習用：注文しても、お店には届きません</p><button data-v="cust" aria-pressed="true">お客さま</button><button data-v="staff" aria-pressed="false">お店</button><button data-d="add">注文を追加</button><button data-d="reset">最初に戻す</button></div>
+<div id="demo"><button id="real" data-d="real" hidden></button><p>練習用：注文しても、お店には届きません</p><button data-v="cust" aria-pressed="true">お客さま</button><button data-v="staff" aria-pressed="false">お店</button><button data-d="add">注文を追加</button><button data-d="reset">最初に戻す</button><button id="toreal" data-d="real" hidden>本番へ</button></div>
 <div id="apps"><main class="app" id="cust"></main><main class="app" id="staff" hidden></main></div>
 <script>
 // ▼▼▼ Apps Scriptで出てきた …/exec のURLを " " の間に貼る（空のままだと見本として動きます）
@@ -351,7 +355,8 @@ function core(S, now, q) {
       if (S.lines().some(function (l) { return l.oid === q.oid; })) break;   // 二重送信はここで止める
       if (!Array.isArray(q.items) || !q.items.length || q.items.length > 30) throw userErr('一度に送れるのは30種類までです');
       var menu = S.menu();
-      S.addLines(q.items.map(function (it, n) {
+      var add = [];
+      q.items.forEach(function (it, n) {
         var m = menu.filter(function (x) { return x.id === it.id; })[0];
         if (!m || m.st === '非表示') throw userErr('メニューが変わりました。画面を開き直してください');
         if (m.st === '売切') throw userErr('「' + m.name + '」は売り切れました。カートから外してください');
@@ -365,9 +370,14 @@ function core(S, now, q) {
           if (!c) throw userErr('「' + m.name + '」の' + g.n + 'を選んでください');
           price += c.d; names.push(c.n);
         });
-        return { id: q.oid + '-' + n, oid: q.oid, ses: T.ses, t: T.no, at: now, item: m.id, name: m.name,
-          opt: names.join('・'), price: price, qty: qty, place: m.place, st: '受付', done: 0 };
-      }));
+        // 「草原レバー＋ハイボール」のような料理とドリンクのセットは、持ち場ごとに1行ずつに分ける（代金は1行目）
+        var pl = m.place.split('・'), nm = m.name.split('＋'), set = pl.length > 1 && pl.length === nm.length;
+        (set ? pl : [m.place]).forEach(function (p, i) {
+          add.push({ id: q.oid + '-' + n + (i ? 'b' + i : ''), oid: q.oid, ses: T.ses, t: T.no, at: now, item: m.id, name: set ? nm[i] + '（セット）' : m.name,
+            opt: names.join('・'), price: i ? 0 : price, qty: qty, place: p, st: '受付', done: 0 });
+        });
+      });
+      S.addLines(add);
       break;
     case 'ans':
       needT();
@@ -473,6 +483,8 @@ function practice(reset){
 }
 async function ask(q){
  if(DEMO){await 0;return JSON.parse(JSON.stringify(core(demoS,Date.now(),q)))}
+ return remote(q)}
+async function remote(q){
  const c=new AbortController(),h=setTimeout(()=>c.abort(),25000);
  try{const r=await fetch(API,{method:'POST',body:JSON.stringify(q),signal:c.signal,credentials:'omit'});const j=await r.json();
   if(!j.ok)throw Object.assign(new Error(j.error),{user:j.user});return j.data}
@@ -499,6 +511,10 @@ function App(id,auth,every,draw){
  return A}
 const X='<button class="x" data-a="x" aria-label="閉じる">×</button>';
 /* ================= お客さま ================= */
+/* 本番⇔練習の切り替え。店用の鍵は、この端末の中だけに覚えておく */
+const SK={get(){try{return localStorage.getItem('napo-staff')||''}catch{return ''}},set(v){try{localStorage.setItem('napo-staff',v)}catch{}}};
+if(!DEMO&&H.get('staff'))SK.set(H.get('staff'));
+const REAL=DEMO&&API?SK.get():'';
 let me=DEMO?{t:'C1',k:'d'}:{t:H.get('t'),k:H.get('k')},cart=[],cartKey='',oid=uid(),pick=null,err='',adult=false,wait=false,noAsk=false,said={};
 const C=App('cust',()=>me,DEMO?1500:15000,()=>drawC());
 const total=()=>cart.reduce((n,c)=>n+c.price*c.qty,0);
@@ -608,16 +624,16 @@ C.on=async(a,d)=>{
 C.root.addEventListener('input',e=>{if(e.target.id==='rev'){rev=e.target.value;R.ed=rev.trim()!=='';reput()}});
 C.root.addEventListener('change',e=>{if(e.target.id==='adult'){adult=e.target.checked;err='';const x=$('.err',C.root);x&&x.remove()}});
 /* ================= お店 ================= */
-let tab='注文',place='すべて',tno=null,ppl=2,sure='',regi=-1,gross='',info={},days=30,seen=null,snd=null,ferr='';
+let tab='注文',place=keep.get('napo-place')||'すべて',tno=null,ppl=2,sure='',regi=-1,gross='',info={},days=30,seen=null,snd=null,ferr='';
 const F=App('staff',()=>({staff:DEMO?'demo':H.get('staff')}),DEMO?1500:5000,()=>drawF());
 const mins=t=>Math.max(0,Math.floor((F.now()-t)/6e4));
 function ding(){if(!snd)return;[880,1174].forEach((f,i)=>{const o=snd.createOscillator(),g=snd.createGain(),t=snd.currentTime+i*.18;o.frequency.value=f;g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g).connect(snd.destination);o.start(t);o.stop(t+.5)})}
 const open=()=>F.d.lines.filter(l=>l.st==='受付');
 function drawF(){
  const d=F.d,r=F.root;if(F.fatal||!d){r.innerHTML=`<div class="msg"><h2 class="min">${F.off?'つながりませんでした':'読み込んでいます'}</h2><p>${E(F.fatal||'')}</p></div>`;return}
- const ids=new Set([...d.lines.map(l=>l.oid),...d.calls.map(c=>c.id)]);if(seen&&[...ids].some(i=>!seen.has(i)))ding();seen=ids;
+ const ids=new Set([...d.lines.map(l=>l.id),...d.calls.map(c=>c.id)]);if(seen&&(d.lines.some(l=>!seen.has(l.id)&&at(l,place))||d.calls.some(c=>!seen.has(c.id))))ding();seen=ids;
  const ts=$('.toast',r),pos=$('.body',r)?.scrollTop||0,nx=$('nav',r)?.scrollLeft||0;
- r.innerHTML=`${F.off?'<div class="off" role="alert">通信が切れています。新しい注文が届いていません</div>':''}<nav><em>${DEMO?'練習用':'本番用'}</em>${['注文','卓・会計','品切れ','分析','QRコード'].map(t=>`<button data-a="tab" data-t="${t}" aria-current="${t===tab}">${t}${t==='注文'&&open().length?`<i>${open().length}</i>`:''}</button>`).join('')}</nav>
+ r.innerHTML=`${F.off?'<div class="off" role="alert">通信が切れています。新しい注文が届いていません</div>':''}<nav><em>${DEMO?'練習用':'本番用'}</em>${DEMO?'':'<button class="sw" data-a="toprac">練習へ</button>'}${['注文','卓・会計','品切れ','分析','QRコード'].map(t=>`<button data-a="tab" data-t="${t}" aria-current="${t===tab}">${t}${t==='注文'&&open().length?`<i>${open().length}</i>`:''}</button>`).join('')}</nav>
  <div class="calls">${d.calls.map(c=>`<button data-a="calldone" data-id="${E(c.id)}"><span>${N(c.t)}　${E(c.kind)}（${mins(c.at)}分前）</span>対応した</button>`).join('')}</div>
  <div class="body">${({'注文':ordV,'卓・会計':tblV,'品切れ':stkV,'分析':anaV,'QRコード':qrV})[tab]()}</div>`;
  $('.body',r).scrollTop=pos;$('nav',r).scrollLeft=nx;if(ts)r.append(ts);F.sheet()}
@@ -634,10 +650,14 @@ const anaV=()=>{const s=F.stats,tb=`<div class="tools">${[[1,'今日'],[7,'7日�
  ${t.n<30?`<p class="cap">まだ${t.n}組なので、割合は目安として見てください</p>`:''}<div class="ana">${box('来店回数',s.visit)}${box('はじめての方のきっかけ',s.src.filter(r=>r.k!=='未回答'))}${box('どなたと',s.grp)}${box('1組の人数',s.size)}${box('曜日',s.dow)}${box('来店した時間',s.hour)}${it('スマホで出た品',s.items)}${it('はじめての方の注文',s.first)}${it('2回目以上の方の注文',s.again)}</div>`};
 const loadStats=async()=>{const n=days;try{while(await F.send({a:'stats',days:n})===null)await new Promise(r=>setTimeout(r,300));if(n===days)drawF()}catch(e){F.toast(e.message)}};
 const holdV=()=>`<div class="top"><h2 class="min">スマホ注文の受付</h2>${X}</div><div class="pick" style="flex-direction:column">${[['','受け付ける'],['焼き場','焼き物だけ止める'],['すべて','すべて止める']].map(([v,n])=>`<button data-a="hold" data-v="${v}" aria-pressed="${F.d.hold===v}">${n}</button>`).join('')}</div><p class="note">止めているあいだ、お客さんの画面に案内が出ます。ラストオーダー後は「すべて止める」にしてください。</p>`;
-const ordV=()=>{const g={};for(const l of open())if(place==='すべて'||l.place.includes(place))(g[l.oid]=g[l.oid]||[]).push(l);
- const T=Object.values(g).sort((a,b)=>a[0].at-b[0].at);
- return `<div class="tools">${['すべて','焼き場','厨房','ドリンク'].map(p=>`<button data-a="place" data-p="${p}" aria-pressed="${p===place}">${p}</button>`).join('')}${snd?'':'<button data-a="snd">通知音を出す</button>'}<button data-a="holdm" aria-pressed="${!!F.d.hold}">${F.d.hold?(F.d.hold==='すべて'?'全注文を停止中':'焼き物を停止中'):'混雑時に止める'}</button></div>${place==='焼き場'&&T.length?`<div class="tot">${totals(T.flat())}</div>`:''}
- ${T.length?`<div class="tks">${T.map(L=>`<article class="tk ${mins(L[0].at)>=15?'late':''}"><header><b>${N(L[0].t)}</b><span>${mins(L[0].at)}分経過</span></header>${L.map(l=>`<button class="it" data-a="done" data-ids="${E(l.id)}"><span>${E(l.name)}${l.opt?`<small>${E(l.opt)}</small>`:''}</span><b>×${l.qty}</b></button>`).join('')}<button class="all" data-a="done" data-ids="${E(L.map(l=>l.id).join(' '))}">全部出した</button></article>`).join('')}</div><p class="note" style="color:#C9C0B2;padding:0 14px 20px">出した品をタップすると消えます。15分を過ぎると赤くなります。</p>`:'<div class="msg"><h2 class="min">未提供の注文はありません</h2></div>'}`};
+const at=(l,p)=>p==='すべて'||(p==='料理'?/焼き場|厨房/.test(l.place):l.place.includes(p));
+const cards=p=>{const g={};for(const l of open())if(at(l,p))(g[l.oid]=g[l.oid]||[]).push(l);
+ return Object.values(g).sort((a,b)=>a[0].at-b[0].at).map(L=>`<article class="tk ${p==='ドリンク'?'dr':''} ${mins(L[0].at)>=15?'late':''}"><header><b>${N(L[0].t)}</b><span>${mins(L[0].at)}分経過</span></header>${L.map(l=>`<button class="it" data-a="done" data-ids="${E(l.id)}"><span>${E(l.name)}${l.opt?`<small>${E(l.opt)}</small>`:''}</span><b>×${l.qty}</b></button>`).join('')}<button class="all" data-a="done" data-ids="${E(L.map(l=>l.id).join(' '))}">${p==='ドリンク'?'ドリンクを':p==='すべて'?'':'料理を'}全部出した</button></article>`).join('')};
+const ordV=()=>{const n=p=>open().filter(l=>at(l,p)).length,sec=p=>{const c=cards(p);return `<section><h3 class="min">${p}<b>${n(p)}</b></h3>${c?`<div class="tks">${c}</div>`:`<p class="none">未提供の${p}はありません</p>`}</section>`};
+ return `<div class="tools">${[['すべて','両方'],['料理','料理'],['ドリンク','ドリンク'],['焼き場','焼き場だけ'],['厨房','厨房だけ']].map(([p,t])=>`<button data-a="place" data-p="${p}" aria-pressed="${p===place}">${t}${/料理|ドリンク/.test(p)&&n(p)?`<b>${n(p)}</b>`:''}</button>`).join('')}${snd?'':'<button data-a="snd">通知音を出す</button>'}<button data-a="holdm" aria-pressed="${!!F.d.hold}">${F.d.hold?(F.d.hold==='すべて'?'全注文を停止中':'焼き物を停止中'):'混雑時に止める'}</button></div>
+ ${/焼き場|ドリンク/.test(place)&&n(place)?`<div class="tot">${totals(open().filter(l=>at(l,place)))}</div>`:''}
+ ${place==='すべて'?`<div class="two">${sec('料理')}${sec('ドリンク')}</div>`:sec(place)}
+ <p class="note" style="color:#C9C0B2;padding:0 14px 20px">出した品をタップすると消えます。15分を過ぎると赤くなります。音は、選んでいる持ち場の注文と呼び出しで鳴ります。</p>`};
 const tblV=()=>`<div class="tbs">${F.d.tables.map(t=>{const L=F.d.lines.filter(l=>l.ses===t.ses&&t.ses);return `<button class="tb ${t.ses?'on':''}" data-a="tb" data-t="${E(t.no)}"><strong>${N(t.no)}</strong>${t.ses?`<small>${t.ppl}名・${mins(t.at)}分</small><b>${yen(sum(L))}</b>`:'<small>空席</small>'}</button>`}).join('')}</div>`;
 const stkV=()=>[...new Set(F.d.menu.map(m=>m.cat))].map(c=>`<h3 class="min">${E(c)}</h3>${F.d.menu.filter(m=>m.cat===c).map(m=>`<div class="st"><span>${E(m.name)}<small>${yen(m.price)}${m.hours?'・'+E(m.hours):''}</small></span><div class="seg">${['販売中','売切','非表示'].map(s=>`<button data-a="stock" data-id="${E(m.id)}" data-s="${s}" class="${s==='売切'?'r':''}" aria-pressed="${m.st===s}">${s}</button>`).join('')}</div></div>`).join('')}`).join('');
 const base=location.href.split('#')[0],link=t=>`${base}#t=${encodeURIComponent(t.no)}&k=${encodeURIComponent(t.key)}`;
@@ -664,7 +684,9 @@ async function mark(ids,st){marks.push({ids,st});redo();drawF();if(pumping)retur
 async function run(q,then){if(running)return;running=true;ferr='';try{let ok;while((ok=await F.send(q))===null)await nap(150);redo();then&&then();drawF();if(DEMO)C.load();return true}catch(e){ferr=e.message;drawF();F.toast(e.message)}finally{running=false}}
 F.on=async(a,d,b)=>{
  if(a==='tab'){tab=d.t;drawF();$('.body',F.root).scrollTop=0;if(tab==='分析')loadStats()}
- else if(a==='place'){place=d.p;drawF()}
+ else if(a==='toprac'){if(F.hold())return F.toast('送信中です。少し待ってから押してください');if(F.d&&F.d.tables.some(t=>t.ses))F.show(()=>`<div class="top"><h2 class="min">使用中の卓があります</h2>${X}</div><p>練習用に切り替えますか。練習中に本番の注文や呼び出しが入ったら、赤い帯でお知らせします。</p><div class="act"><button class="sec" data-a="x">やめる</button><button class="pri" data-a="goprac">練習用へ</button></div>`);else location.hash='practice'}
+ else if(a==='goprac')location.hash='practice';
+ else if(a==='place'){place=d.p;keep.set('napo-place',place);drawF()}
  else if(a==='x'){sure='';F.hide()}
  else if(a==='snd'){try{snd=new (window.AudioContext||webkitAudioContext)();await snd.resume();ding()}catch{}try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}drawF()}
  else if(a==='done'){const ids=d.ids.split(' ');mark(ids,'提供済');F.toast(ids.length+'件を提供済みにしました','元に戻す',()=>mark(ids,'受付'))}
@@ -692,7 +714,10 @@ if(DEMO)C.root.addEventListener('click',e=>{const a=e.target.closest('a[target]'
 /* ================= 起動 ================= */
 function view(v){for(const i of['cust','staff'])$('#'+i).hidden=i!==v;document.querySelectorAll('#demo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(v==='cust')spy()}
 drawC();drawF();
-if(DEMO){document.body.classList.add('demo');$('#demo').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v)return view(b.dataset.v);let no;try{no=practice(b.dataset.d==='reset')}catch(x){return F.toast(x.message)}if(b.dataset.d==='reset'){me={t:'C1',k:'d'};keep.set('napo-line',0);keep.set('napo-gate',0);cart=[];F.modal=null;F.sheet()}else{tab='注文';place='すべて';view('staff')}F.raw='';C.raw='';F.load();C.load();(innerWidth<1000&&!$('#cust').hidden?C:F).toast(no?N(no)+'から練習の注文が入りました':'最初に戻しました')};C.start();F.start()}
+if(DEMO){document.body.classList.add('demo');$('#demo').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.d==='real'){location.hash='staff='+REAL;return}if(b.dataset.v)return view(b.dataset.v);let no;try{no=practice(b.dataset.d==='reset')}catch(x){return F.toast(x.message)}if(b.dataset.d==='reset'){me={t:'C1',k:'d'};keep.set('napo-line',0);keep.set('napo-gate',0);cart=[];F.modal=null;F.sheet()}else{tab='注文';place='すべて';view('staff')}F.raw='';C.raw='';F.load();C.load();(innerWidth<1000&&!$('#cust').hidden?C:F).toast(no?N(no)+'から練習の注文が入りました':'最初に戻しました')};C.start();F.start();
+ if(REAL){$('#toreal').hidden=false;view('staff');let last=0;
+  const watch=async()=>{if(document.hidden)return;try{const d=await remote({staff:REAL,a:'view'}),n=d.lines.filter(l=>l.st==='受付').length+d.calls.length,b=$('#real');b.hidden=!n;b.textContent=`本番に注文・呼び出しが${n}件 → 本番へ戻る`;if(n>last)ding();last=n}catch{}};
+  watch();setInterval(watch,8000)}}
 else if(H.get('staff')){view('staff');F.start()}
 else if(H.get('t'))C.start();
 else{C.fatal='卓に置いてあるQRコードを、スマホのカメラで読み取ってください。';drawC()}
