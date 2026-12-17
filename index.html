@@ -111,8 +111,8 @@ textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px s
 .tk .it{display:flex;width:100%;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center;font-size:18px;font-weight:700;line-height:1.35}
 .it span{flex:1}.it small{display:block;font-size:15px;color:var(--red)}.it b{font-size:22px;white-space:nowrap}
 .all{width:100%;text-align:center;font-weight:700;background:var(--ink);color:#fff;min-height:50px}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));align-items:start}.two>section+section{border-left:1px solid #7d7168}.two h3 b{background:var(--paper);color:var(--ink);border-radius:10px;padding:0 10px;margin-left:8px;font-family:'Zen Kaku Gothic New',sans-serif}.none{padding:10px 14px 20px;color:#C9C0B2}
-.tk.dr header{background:#A9CFE3;color:#14304F}.tk.dr.late header{background:var(--red);color:#fff}.tools button b{margin-left:6px}.new{text-decoration:none;background:#14304F;color:#fff;border-radius:3px;padding:2px 7px;font-size:13px;font-weight:700;margin-right:4px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));align-items:start}.two>section+section{border-left:1px solid #7d7168}.tools~section h3 b,.two h3 b{background:var(--paper);color:var(--ink);border-radius:10px;padding:0 10px;margin-left:8px;font-family:'Zen Kaku Gothic New',sans-serif}.none{padding:10px 14px 20px;color:#C9C0B2}
+.tk.dr header{background:#A9CFE3;color:#14304F}.tk.dr.late header{background:var(--red);color:#fff}.tools button b{margin-left:6px}.cls{display:grid;gap:8px;padding:10px 14px 0}.cl{display:flex;align-items:center;gap:12px;background:var(--gold);color:var(--ink);border-radius:4px;border-left:8px solid #C2410C;padding:6px 8px 6px 12px}.cl b{font-size:23px}.cl p{flex:1;font-size:20px;font-weight:700;line-height:1.25}.cl small{display:block;font-size:13px;font-weight:500}.cl button{background:var(--ink);color:#fff;border-radius:4px;padding:0 14px;font-weight:700;min-height:48px;white-space:nowrap}.new{text-decoration:none;background:#14304F;color:#fff;border-radius:3px;padding:2px 7px;font-size:13px;font-weight:700;margin-right:4px}
 .tbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;padding:14px}
 .tb{border-radius:4px;padding:12px;min-height:112px;border:1.5px solid #7d7168;display:flex;flex-direction:column;justify-content:space-between}
 .tb strong{font-size:24px;line-height:1.1}.tb.on{background:var(--paper);color:var(--ink);border-color:var(--paper)}.tb b{font-size:19px}.tb small{font-size:14px}
@@ -549,7 +549,7 @@ function drawC(){
  if(!C.bye)ate=[...new Set(d.lines.filter(l=>l.st!=='取消').map(l=>l.name))].slice(0,10);
  const key=d.t+d.ses;if(d.ses&&cartKey===d.t){cartKey=key;save()}
  if(key!==cartKey){cartKey=key;const s=keep.get('napo-cart'),same=s&&(s.key===key||s.key===d.t)&&Date.now()-(s.at||0)<108e5;cart=same?s.cart:[];oid=same?s.oid:uid();adult=false;rev='';R=rnew();noAsk=false;said={};C.modal=null}
- if(LINE_ID&&(d.ses||d.can)&&!H.get('s')&&!keep.get('napo-line')&&keep.get('napo-gate')!==key&&!d.lines.length){const p=d.menu.find(m=>m.name==='月見つくね');
+ if(LINE_ID&&(d.ses||d.can)&&!H.get('s')&&!keep.get('napo-line')&&!(g=>g&&g.t===d.t&&Date.now()-g.at<108e5)(keep.get('napo-gate'))&&!d.lines.length){const p=d.menu.find(m=>m.name==='月見つくね');
   r.innerHTML=`<header><h1 class="min">やき鳥 ナポレオン</h1><b>${N(d.t)}卓</b></header><div class="body gate">${p&&pic(p)?`<img src="${E(pic(p))}" alt="月見つくね">`:''}<div><h2 class="min">${E(LINE_OFFER)}</h2><p>${E(LINE_NOTE)}</p><a class="go" href="${LINE_URL}" target="_blank" rel="noopener" data-a="line">LINEで登録して注文する</a><button class="sec" data-a="skip">登録せずに注文する</button><p class="note">登録したあとは、この画面に戻るとメニューが開いています。</p></div></div>`;return}
  const pos=$('.body',r)?.scrollTop||0,cats=[...new Set(d.menu.map(m=>m.cat))],sold='<span class="tag" style="background:var(--ink)">売り切れ</span>';
  const tag=m=>m.st==='売切'?sold:m.held?'<span class="tag" style="background:var(--ink)">受付休止中</span>':m.tag?`<span class="tag">${E(m.tag)}</span>`:'';
@@ -639,7 +639,7 @@ C.on=async(a,d)=>{
  else if(a==='ans'){said[d.g]=d.v;tell({...said});C.sheet()}
  else if(a==='noask'){noAsk=true;C.sheet()}
  else if(a==='line'){keep.set('napo-line',1);tell({line:1});setTimeout(drawC,400)}
- else if(a==='skip'){keep.set('napo-gate',cartKey);drawC()}
+ else if(a==='skip'){keep.set('napo-gate',{t:C.d.t,at:Date.now()});drawC()}
  else if(a==='callm'){err='';C.show(callV)}
  else if(a==='call'){wait=true;err='';C.sheet();try{await C.send({a:'call',ses:C.d.ses,kind:d.k})}catch(e){err=e.message}wait=false;if(!err&&d.k==='お会計'&&REVIEW_URL){revMsg='';C.modal=null;drawC();C.show(revV)}else{C.sheet();if(!err)C.toast('スタッフにお伝えしました')}DEMO&&F.load()}
  else if(a==='order'){if(wait)return;if(cart.some(c=>c.alc)&&!adult){err='お酒の確認にチェックを入れてください';return C.sheet()}
@@ -649,16 +649,18 @@ C.root.addEventListener('input',e=>{if(e.target.id==='rev'){rev=e.target.value;R
 C.root.addEventListener('change',e=>{if(e.target.id==='adult'){adult=e.target.checked;err='';const x=$('.err',C.root);x&&x.remove()}});
 /* ================= お店 ================= */
 let tab='注文',place=keep.get('napo-place')||'すべて',tno=null,ppl=2,sure='',regi=-1,gross='',info={},days=30,seen=null,snd=null,ferr='';
+const gone=new Set;
 const F=App('staff',()=>({staff:DEMO?'demo':H.get('staff')}),DEMO?1500:5000,()=>drawF());
 const mins=t=>Math.max(0,Math.floor((F.now()-t)/6e4));
-function ding(){if(!snd)return;[880,1174].forEach((f,i)=>{const o=snd.createOscillator(),g=snd.createGain(),t=snd.currentTime+i*.18;o.frequency.value=f;g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g).connect(snd.destination);o.start(t);o.stop(t+.5)})}
+function ding(call){if(!snd)return;(call?[1318,1046,1318,1046]:[880,1174]).forEach((f,i)=>{const o=snd.createOscillator(),g=snd.createGain(),t=snd.currentTime+i*.18;o.frequency.value=f;g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g).connect(snd.destination);o.start(t);o.stop(t+.5)})}
 const open=()=>F.d.lines.filter(l=>l.st==='受付');
 function drawF(){
  const d=F.d,r=F.root;if(F.fatal||!d){r.innerHTML=`<div class="msg"><h2 class="min">${F.off?'つながりませんでした':'読み込んでいます'}</h2><p>${E(F.fatal||'')}</p></div>`;return}
- const ids=new Set([...d.lines.map(l=>l.id),...d.calls.map(c=>c.id)]);if(seen&&(d.lines.some(l=>!seen.has(l.id)&&at(l,place))||d.calls.some(c=>!seen.has(c.id))))ding();seen=ids;
+ d.calls=d.calls.filter(c=>!gone.has(c.id));
+ const ids=new Set([...d.lines.map(l=>l.id),...d.calls.map(c=>c.id)]);if(seen&&(d.lines.some(l=>!seen.has(l.id)&&at(l,place))||d.calls.some(c=>!seen.has(c.id))))ding(d.calls.some(c=>!seen.has(c.id)));seen=ids;
  const ts=$('.toast',r),pos=$('.body',r)?.scrollTop||0,nx=$('nav',r)?.scrollLeft||0;
- r.innerHTML=`${F.off?'<div class="off" role="alert">通信が切れています。新しい注文が届いていません</div>':''}<nav><em>${DEMO?'練習用':'本番用'}</em>${DEMO?'':'<button class="sw" data-a="toprac">練習へ</button>'}${['注文','卓・会計','品切れ','分析','QRコード'].map(t=>`<button data-a="tab" data-t="${t}" aria-current="${t===tab}">${t}${t==='注文'&&open().length?`<i>${open().length}</i>`:''}</button>`).join('')}</nav>
- <div class="calls">${d.calls.map(c=>`<button data-a="calldone" data-id="${E(c.id)}"><span>${N(c.t)}　${E(c.kind)}（${mins(c.at)}分前）</span>対応した</button>`).join('')}</div>
+ r.innerHTML=`${F.off?'<div class="off" role="alert">通信が切れています。新しい注文が届いていません</div>':''}<nav><em>${DEMO?'練習用':'本番用'}</em>${DEMO?'':'<button class="sw" data-a="toprac">練習へ</button>'}${['注文','卓・会計','品切れ','分析','QRコード'].map(t=>`<button data-a="tab" data-t="${t}" aria-current="${t===tab}">${t}${t==='注文'&&open().length+d.calls.length?`<i>${open().length+d.calls.length}</i>`:''}</button>`).join('')}</nav>
+ <div class="calls">${(tab==='注文'?[]:d.calls).map(c=>`<button data-a="calldone" data-id="${E(c.id)}"><span>${N(c.t)}　${E(c.kind)}（${mins(c.at)}分前）</span>対応した</button>`).join('')}</div>
  <div class="body">${({'注文':ordV,'卓・会計':tblV,'品切れ':stkV,'分析':anaV,'QRコード':qrV})[tab]()}</div>`;
  $('.body',r).scrollTop=pos;$('nav',r).scrollLeft=nx;if(ts)r.append(ts);F.sheet()}
 const totals=L=>{const m=new Map;for(const l of L){const k=l.name+(l.opt?'　'+l.opt:'');m.set(k,(m.get(k)||0)+l.qty)}return [...m].sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<span>${E(k)} ×${n}</span>`).join('')};
@@ -677,7 +679,8 @@ const holdV=()=>`<div class="top"><h2 class="min">スマホ注文の受付</h2>$
 const at=(l,p)=>p==='すべて'||(p==='料理'?/焼き場|厨房/.test(l.place):l.place.includes(p));
 const cards=p=>{const g={};for(const l of open())if(at(l,p))(g[l.oid]=g[l.oid]||[]).push(l);
  return Object.values(g).sort((a,b)=>a[0].at-b[0].at).map(L=>`<article class="tk ${p==='ドリンク'?'dr':''} ${mins(L[0].at)>=15?'late':''}"><header><b>${N(L[0].t)}</b><span>${F.d.lines.some(l=>l.ses===L[0].ses&&l.at<L[0].at)?'':'<u class="new">最初の注文</u> '}${mins(L[0].at)}分経過</span></header>${L.map(l=>`<button class="it" data-a="done" data-ids="${E(l.id)}"><span>${E(l.name)}${l.opt?`<small>${E(l.opt)}</small>`:''}</span><b>×${l.qty}</b></button>`).join('')}<button class="all" data-a="done" data-ids="${E(L.map(l=>l.id).join(' '))}">${p==='ドリンク'?'ドリンクを':p==='すべて'?'':'料理を'}全部出した</button></article>`).join('')};
-const ordV=()=>{const n=p=>open().filter(l=>at(l,p)).length,sec=p=>{const c=cards(p);return `<section><h3 class="min">${p}<b>${n(p)}</b></h3>${c?`<div class="tks">${c}</div>`:`<p class="none">未提供の${p}はありません</p>`}</section>`};
+const callC=()=>F.d.calls.slice().sort((a,b)=>a.at-b.at).map(c=>`<article class="cl"><b>${N(c.t)}</b><p>${E(c.kind)}<small>呼び出し・${mins(c.at)}分経過</small></p><button data-a="calldone" data-id="${E(c.id)}">対応した</button></article>`).join('');
+const ordV=()=>{const n=p=>open().filter(l=>at(l,p)).length,sec=p=>{const c=cards(p),k=callC();return `<section><h3 class="min">${p}<b>${n(p)}</b></h3>${k?`<div class="cls">${k}</div>`:''}${c?`<div class="tks">${c}</div>`:''}${n(p)?'':`<p class="none">未提供の${p}はありません</p>`}</section>`};
  return `<div class="tools">${[['すべて','両方'],['料理','料理'],['ドリンク','ドリンク'],['焼き場','焼き場だけ'],['厨房','厨房だけ']].map(([p,t])=>`<button data-a="place" data-p="${p}" aria-pressed="${p===place}">${t}${/料理|ドリンク/.test(p)&&n(p)?`<b>${n(p)}</b>`:''}</button>`).join('')}${snd?'':'<button data-a="snd">通知音を出す</button>'}<button data-a="holdm" aria-pressed="${!!F.d.hold}">${F.d.hold?(F.d.hold==='すべて'?'全注文を停止中':'焼き物を停止中'):'混雑時に止める'}</button></div>
  ${/焼き場|ドリンク/.test(place)&&n(place)?`<div class="tot">${totals(open().filter(l=>at(l,place)))}</div>`:''}
  ${place==='すべて'?`<div class="two">${sec('料理')}${sec('ドリンク')}</div>`:sec(place)}
@@ -714,7 +717,7 @@ F.on=async(a,d,b)=>{
  else if(a==='x'){sure='';F.hide()}
  else if(a==='snd'){try{snd=new (window.AudioContext||webkitAudioContext)();await snd.resume();ding()}catch{}try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}drawF()}
  else if(a==='done'){const ids=d.ids.split(' ');mark(ids,'提供済');F.toast(ids.length+'件を提供済みにしました','元に戻す',()=>mark(ids,'受付'))}
- else if(a==='calldone')run({a:'calldone',id:d.id});
+ else if(a==='calldone'){gone.add(d.id);drawF();(async()=>{for(let i=0;i<4;i++){try{while(await F.send({a:'calldone',id:d.id})===null)await nap(150);if(DEMO)C.load();return drawF()}catch{await nap(1500)}}gone.delete(d.id);drawF();F.toast('「対応した」を送れませんでした。もう一度押してください')})()}
  else if(a==='stock')run({a:'stock',id:d.id,st:d.s});
  else if(a==='holdm')F.show(holdV);
  else if(a==='hold')run({a:'hold',v:d.v},()=>{F.modal=null});
