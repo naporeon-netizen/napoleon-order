@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--paper:#EEEBE5;--ink:#26211E;--red:#9B1D1D;--sub:#5E5650;--line:#C9C0B2;--lift:#FAF8F4;--gold:#E3BE7E}
+:root{color-scheme:light;--paper:#EEEBE5;--ink:#26211E;--red:#9B1D1D;--sub:#5E5650;--line:#C9C0B2;--lift:#FAF8F4;--gold:#E3BE7E;--board:#322B27}
+/* 練習用は青 */
+body.demo{--paper:#E6EEF7;--ink:#14304F;--red:#1B62B5;--sub:#4A6079;--line:#B7C8DA;--lift:#F7FAFD;--gold:#A9D0F5;--board:#1D4470}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--ink);color:var(--ink);font:500 16px/1.5 'Zen Kaku Gothic New','Hiragino Sans',sans-serif;display:flex;flex-direction:column;overflow:hidden}
@@ -18,14 +20,15 @@ h1,h2,h3,p{margin:0}
 .sec,a.btn{border:1.5px solid var(--ink);font-weight:700;text-align:center;padding:9px 14px;border-radius:4px;text-decoration:none;display:inline-block}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 /* 見本の切り替え */
-#demo{display:none;flex:none;background:var(--gold);padding:6px 12px;gap:8px;align-items:center;font-size:14px}
-#demo span{flex:1}#demo button{padding:0 12px;border:1.5px solid var(--ink);border-radius:4px;font-weight:700;white-space:nowrap}
-#demo button[aria-pressed=true]{background:var(--ink);color:#fff}
+#demo{display:none;flex:none;background:#1B62B5;color:#fff;padding:8px 12px;gap:6px 8px;align-items:center;flex-wrap:wrap;font-size:14px}
+#demo p{flex:1 1 100%;font-weight:700;font-size:15px;line-height:1.35}#demo button{flex:1 1 auto;padding:0 6px;border:1.5px solid #fff;border-radius:4px;font-weight:700;white-space:nowrap;text-align:center}
+#demo button[aria-pressed=true]{background:#fff;color:#14304F}
+#staff>nav em{flex:none;align-self:center;font-style:normal;font-weight:700;background:var(--red);color:#fff;border-radius:4px;padding:3px 10px;margin:0 6px 0 4px;white-space:nowrap}
 #apps{flex:1;min-height:0;display:flex}
 .app{flex:1;display:flex;flex-direction:column;position:relative;overflow:hidden;min-height:0}
 .app[hidden]{display:none}
 .demo #demo{display:flex}
-@media(min-width:1000px){.demo .app[hidden]{display:flex}.demo #cust{flex:0 0 420px}.demo #demo button{display:none}}
+@media(min-width:1000px){.demo .app[hidden]{display:flex}.demo #cust{flex:0 0 420px}.demo #demo [data-v]{display:none}.demo #demo p{flex:1 1 auto}.demo #demo button{flex:none}}
 #staff.sending::after{content:'送信中…';position:absolute;right:12px;bottom:12px;z-index:8;background:var(--gold);color:var(--ink);font-weight:700;border-radius:4px;padding:4px 12px;pointer-events:none}
 /* お客さま */
 #cust{background:var(--paper)}
@@ -90,7 +93,7 @@ h1,h2,h3,p{margin:0}
 .line a{display:block;background:#067A38;color:#fff;font-weight:700;text-decoration:none;border-radius:4px;padding:12px}
 textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink);resize:vertical}
 /* お店 */
-#staff{background:#322B27;color:var(--paper)}
+#staff{background:var(--board);color:var(--paper)}
 #staff>nav{flex:none;background:var(--ink);display:flex;padding:0 6px;overflow-x:auto;scrollbar-width:none}
 #staff>nav button{flex:none;padding:4px 14px;font-weight:700;color:#B9AFA3;border-bottom:4px solid transparent;min-height:50px}
 #staff>nav button[aria-current=true]{color:#fff;border-color:var(--gold)}
@@ -118,7 +121,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px s
 @media print{html,body{height:auto;overflow:visible;display:block;background:#fff}#staff>nav,.tools,.calls,.off,.toast{display:none!important}.app,.body,#apps{display:block;overflow:visible;background:#fff}.qrs{grid-template-columns:repeat(3,1fr)}.qr{border:1px solid #999}}
 </style></head>
 <body>
-<div id="demo"><span>見本（注文は店に届きません）</span><button data-v="cust" aria-pressed="true">お客さま</button><button data-v="staff" aria-pressed="false">お店</button></div>
+<div id="demo"><p>練習用：注文しても、お店には届きません</p><button data-v="cust" aria-pressed="true">お客さま</button><button data-v="staff" aria-pressed="false">お店</button><button data-d="add">注文を追加</button><button data-d="reset">最初に戻す</button></div>
 <div id="apps"><main class="app" id="cust"></main><main class="app" id="staff" hidden></main></div>
 <script>
 // ▼▼▼ Apps Scriptで出てきた …/exec のURLを " " の間に貼る（空のままだと見本として動きます）
@@ -441,13 +444,14 @@ function core(S, now, q) {
 {
 const $=(s,r=document)=>r.querySelector(s), E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const N=s=>E(s)+(/^\d+$/.test(s)?'番':'');
-const yen=n=>Number(n).toLocaleString('ja-JP')+'円', H=new URLSearchParams(location.hash.slice(1)), DEMO=!API;
+const yen=n=>Number(n).toLocaleString('ja-JP')+'円', H=new URLSearchParams(location.hash.slice(1)), DEMO=!API||H.has('practice');
+if(DEMO)document.title='【練習用】ナポレオン';else if(H.get('staff'))document.title='【本番】ナポレオン 店';
 const pic=m=>PHOTOS[m.photo]||(/^https:\/\//.test(m.photo)?m.photo:'');
 const uid=()=>'O'+Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');
 const sum=a=>a.reduce((n,l)=>n+(l.st==='取消'?0:l.price*l.qty),0);
-const keep={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const kp=DEMO?'practice-':'',keep={get(k){try{return JSON.parse(localStorage.getItem(kp+k))}catch{return null}},set(k,v){try{localStorage.setItem(kp+k,JSON.stringify(v))}catch{}}};
 /* ---- 見本用の受付（このページの中だけ） ---- */
-const D={menu:MENU0.map(m=>({...m})),tables:Array.from({length:12},(_,i)=>({no:String(i+1),key:'d',...GONE})),lines:[],calls:[],hold:'',bills:[]};
+const D={menu:MENU0.map(m=>({...m})),tables:['C1','C3','C6','T11','T13','T17','T21','T23','T25','T27','T30'].map(no=>({no,key:'d',...GONE})),lines:[],calls:[],hold:'',bills:[]};
 const demoS={hold:()=>D.hold,setHold:v=>{D.hold=v},addBill:b=>{D.bills.push(b)},bills:()=>D.bills,staffKey:()=>'demo',menu:()=>D.menu,tables:()=>D.tables,lines:()=>D.lines,calls:()=>D.calls,addLines:a=>{D.lines.push(...a)},
  setLine:Object.assign,setTable:Object.assign,setMenu:Object.assign,addCall:c=>{D.calls.push(c)},endCall:c=>{D.calls=D.calls.filter(x=>x!==c)}};
 if(DEMO){
@@ -456,13 +460,16 @@ if(DEMO){
  for(let d=1;d<30;d++)for(let i=0,w=new Date(d0-d*864e5).getUTCDay(),c=w>4?4:2;i<c;i++){const at=d0-d*864e5+(8+rnd()*4.5)*36e5,visit=pk(ANS.visit.concat(''),[42,20,11,18,9]),ppl=pk([1,2,3,4,6],[12,45,18,17,8]),ses='X'+d+'-'+i;
   for(let o=0,m=pk([1,2,3],[35,40,25]);o<m;o++)for(let k=0;k<2;k++){const w=M[rnd()*rnd()*10|0],x=D.menu.find(v=>v.name===w),t=at+(15+o*25)*6e4;D.lines.push({id:ses+o+k,oid:ses+o,ses,t:'1',at:t,item:x.id,name:x.name,opt:'',price:x.price,qty:1+(rnd()*ppl|0),place:x.place,st:'提供済',done:t+(x.place==='焼き場'?13:x.place==='厨房'?8:4)*6e4})}
   D.bills.push({at:at+(70+rnd()*50)*6e4,from:at,t:'1',ppl,ses,total:1,gross:Math.round(ppl*(visit==='はじめて'?2900:3400)*(.85+rnd()*.35)),visit,src:visit==='はじめて'?pk(ANS.src,[14,34,20,9,12,9,2]):'',grp:ppl===1?'ひとり':pk(ANS.grp.slice(1),[34,16,14,28,8]),line:+(rnd()<.36),rev:+(rnd()<.2)})}
- const n=Date.now(),by=s=>D.menu.find(m=>m.name===s);
- const sit=(t,p,min)=>core(demoS,n-min*6e4,{staff:'demo',a:'open',t,v:{ppl:p}});
- const ord=(t,min,its,done)=>{const T=D.tables[t-1];core(demoS,n-min*6e4,{t,k:'d',a:'order',ses:T.ses,oid:uid(),items:its.map(([s,q,...o])=>{const m=by(s);return{id:m.id,qty:q,opts:parseOpts(m.opts).map((g,i)=>o[i]||g.c[0].n)}})});if(done)D.lines.forEach(l=>{if(l.t===String(t)&&l.st==='受付')l.st='提供済'})};
- sit(3,2,4);sit(5,4,48);sit(8,2,25);
- ord(5,46,[['生ビール',4],['鶏白湯煮込み',1]],1);ord(5,17,[['月見つくね',4],['大串 ねぎま',4,'塩'],['草原レバー鉄板焼き',1]]);
- ord(8,23,[['生檸檬サワー',2]],1);ord(8,6,[['馬刺し三種盛り',1],['レバー',2,'タレ'],['生檸檬サワー',1,'メガ']]);
- core(demoS,n-6e4,{t:8,k:'d',a:'call',kind:'取り皿・箸'});
+ core(demoS,Date.now(),{staff:'demo',a:'open',t:'C1',v:{ppl:2}});
+}
+const past=D.lines.slice(),old=D.bills.slice();
+function practice(reset){
+ const n=Date.now(),by=s=>D.menu.find(m=>m.name===s),go=(min,q)=>core(demoS,n-min*6e4,q);
+ if(reset){D.lines=past.slice();D.bills=old.slice();D.calls=[];D.hold='';D.menu.forEach((m,i)=>m.st=MENU0[i].st);D.tables.forEach(t=>Object.assign(t,GONE));go(0,{staff:'demo',a:'open',t:'C1',v:{ppl:2}});return}
+ const T=D.tables.filter(t=>t.no!=='C1'),t=T.find(t=>!t.ses)||T[n%T.length];
+ if(!t.ses)go(0,{staff:'demo',a:'open',t:t.no,v:{ppl:2+n%3}});
+ const L=[[['月見つくね',2],['大串 ねぎま',3,'塩'],['草原レバー鉄板焼き',1]],[['生檸檬サワー',2],['鶏白湯煮込み',1],['レバー',2,'タレ']],[['馬刺し三種盛り',1],['生ビール',2],['手羽唐',1]],[['おまかせ5本盛り',1],['ハイボール',2],['冷やしトマト',1]]][n%4];
+ core(demoS,n,{t:t.no,k:'d',a:'order',ses:t.ses,oid:uid(),items:L.map(([s,q,...o])=>{const m=by(s);return{id:m.id,qty:q,opts:parseOpts(m.opts).map((g,i)=>o[i]||g.c[0].n)}})});return t.no
 }
 async function ask(q){
  if(DEMO){await 0;return JSON.parse(JSON.stringify(core(demoS,Date.now(),q)))}
@@ -492,7 +499,7 @@ function App(id,auth,every,draw){
  return A}
 const X='<button class="x" data-a="x" aria-label="閉じる">×</button>';
 /* ================= お客さま ================= */
-let me=DEMO?{t:'3',k:'d'}:{t:H.get('t'),k:H.get('k')},cart=[],cartKey='',oid=uid(),pick=null,err='',adult=false,wait=false,noAsk=false,said={};
+let me=DEMO?{t:'C1',k:'d'}:{t:H.get('t'),k:H.get('k')},cart=[],cartKey='',oid=uid(),pick=null,err='',adult=false,wait=false,noAsk=false,said={};
 const C=App('cust',()=>me,DEMO?1500:15000,()=>drawC());
 const total=()=>cart.reduce((n,c)=>n+c.price*c.qty,0);
 const save=()=>keep.set('napo-cart',{key:cartKey,cart,oid});
@@ -610,7 +617,7 @@ function drawF(){
  const d=F.d,r=F.root;if(F.fatal||!d){r.innerHTML=`<div class="msg"><h2 class="min">${F.off?'つながりませんでした':'読み込んでいます'}</h2><p>${E(F.fatal||'')}</p></div>`;return}
  const ids=new Set([...d.lines.map(l=>l.oid),...d.calls.map(c=>c.id)]);if(seen&&[...ids].some(i=>!seen.has(i)))ding();seen=ids;
  const ts=$('.toast',r),pos=$('.body',r)?.scrollTop||0,nx=$('nav',r)?.scrollLeft||0;
- r.innerHTML=`${F.off?'<div class="off" role="alert">通信が切れています。新しい注文が届いていません</div>':''}<nav>${['注文','卓・会計','品切れ','分析','QRコード'].map(t=>`<button data-a="tab" data-t="${t}" aria-current="${t===tab}">${t}${t==='注文'&&open().length?`<i>${open().length}</i>`:''}</button>`).join('')}</nav>
+ r.innerHTML=`${F.off?'<div class="off" role="alert">通信が切れています。新しい注文が届いていません</div>':''}<nav><em>${DEMO?'練習用':'本番用'}</em>${['注文','卓・会計','品切れ','分析','QRコード'].map(t=>`<button data-a="tab" data-t="${t}" aria-current="${t===tab}">${t}${t==='注文'&&open().length?`<i>${open().length}</i>`:''}</button>`).join('')}</nav>
  <div class="calls">${d.calls.map(c=>`<button data-a="calldone" data-id="${E(c.id)}"><span>${N(c.t)}　${E(c.kind)}（${mins(c.at)}分前）</span>対応した</button>`).join('')}</div>
  <div class="body">${({'注文':ordV,'卓・会計':tblV,'品切れ':stkV,'分析':anaV,'QRコード':qrV})[tab]()}</div>`;
  $('.body',r).scrollTop=pos;$('nav',r).scrollLeft=nx;if(ts)r.append(ts);F.sheet()}
@@ -623,7 +630,7 @@ const anaV=()=>{const s=F.stats,tb=`<div class="tools">${[[1,'今日'],[7,'7日�
  const t=s.total;if(!t.n)return tb+'<div class="msg"><h2 class="min">まだ記録がありません</h2><p>卓を「会計済み」にすると、ここに集まります。</p></div>';
  const v=s.visit.filter(r=>r.k!=='未回答'),vn=v.reduce((n,r)=>n+r.n,0),vf=(v.find(r=>r.k==='はじめて')||{n:0}).n,g=r=>r.n+'組',c=r=>'客単価 '+per(r);
  const box=(h,L,n=c)=>L.length?`<section><h3 class="min">${h}</h3>${bars(L,g,n)}</section>`:'',it=(h,L)=>L.length?`<section><h3 class="min">${h}</h3>${bars(L,r=>r.n+'点')}</section>`:'';
- return tb+(DEMO?'<p class="cap">架空の数字による見本です</p>':'')+`<div class="kpi"><div><span>客単価（税込）</span><b>${per(t)}</b><small>総額を入れた${t.gn}組から</small></div><div><span>来店</span><b>${t.n}組 ${t.ppl}名</b><small>1組 平均${(t.ppl/t.n).toFixed(1)}名</small></div><div><span>2回目以上の割合</span><b>${pct(vn-vf,vn)}</b><small>回答した${vn}組から</small></div><div><span>平均の滞在</span><b>${t.sn?Math.round(t.stay/t.sn)+'分':'—'}</b><small>着席から会計まで</small></div><div><span>スマホで追加注文</span><b>${pct(t.more,t.used)}</b><small>2回以上注文した組</small></div><div><span>LINE登録ボタン</span><b>${pct(t.line,t.n)}</b><small>押した${t.line}組</small></div><div><span>口コミボタン</span><b>${pct(t.rev,t.n)}</b><small>押した${t.rev}組</small></div>${s.serve.map(r=>`<div><span>${E(r.k)}の提供時間</span><b>${r.min}分</b><small>${r.n}品の平均</small></div>`).join('')}</div>
+ return tb+(DEMO?'<p class="cap">架空の数字による練習用の画面です</p>':'')+`<div class="kpi"><div><span>客単価（税込）</span><b>${per(t)}</b><small>総額を入れた${t.gn}組から</small></div><div><span>来店</span><b>${t.n}組 ${t.ppl}名</b><small>1組 平均${(t.ppl/t.n).toFixed(1)}名</small></div><div><span>2回目以上の割合</span><b>${pct(vn-vf,vn)}</b><small>回答した${vn}組から</small></div><div><span>平均の滞在</span><b>${t.sn?Math.round(t.stay/t.sn)+'分':'—'}</b><small>着席から会計まで</small></div><div><span>スマホで追加注文</span><b>${pct(t.more,t.used)}</b><small>2回以上注文した組</small></div><div><span>LINE登録ボタン</span><b>${pct(t.line,t.n)}</b><small>押した${t.line}組</small></div><div><span>口コミボタン</span><b>${pct(t.rev,t.n)}</b><small>押した${t.rev}組</small></div>${s.serve.map(r=>`<div><span>${E(r.k)}の提供時間</span><b>${r.min}分</b><small>${r.n}品の平均</small></div>`).join('')}</div>
  ${t.n<30?`<p class="cap">まだ${t.n}組なので、割合は目安として見てください</p>`:''}<div class="ana">${box('来店回数',s.visit)}${box('はじめての方のきっかけ',s.src.filter(r=>r.k!=='未回答'))}${box('どなたと',s.grp)}${box('1組の人数',s.size)}${box('曜日',s.dow)}${box('来店した時間',s.hour)}${it('スマホで出た品',s.items)}${it('はじめての方の注文',s.first)}${it('2回目以上の方の注文',s.again)}</div>`};
 const loadStats=async()=>{const n=days;try{while(await F.send({a:'stats',days:n})===null)await new Promise(r=>setTimeout(r,300));if(n===days)drawF()}catch(e){F.toast(e.message)}};
 const holdV=()=>`<div class="top"><h2 class="min">スマホ注文の受付</h2>${X}</div><div class="pick" style="flex-direction:column">${[['','受け付ける'],['焼き場','焼き物だけ止める'],['すべて','すべて止める']].map(([v,n])=>`<button data-a="hold" data-v="${v}" aria-pressed="${F.d.hold===v}">${n}</button>`).join('')}</div><p class="note">止めているあいだ、お客さんの画面に案内が出ます。ラストオーダー後は「すべて止める」にしてください。</p>`;
@@ -634,7 +641,7 @@ const ordV=()=>{const g={};for(const l of open())if(place==='すべて'||l.place
 const tblV=()=>`<div class="tbs">${F.d.tables.map(t=>{const L=F.d.lines.filter(l=>l.ses===t.ses&&t.ses);return `<button class="tb ${t.ses?'on':''}" data-a="tb" data-t="${E(t.no)}"><strong>${N(t.no)}</strong>${t.ses?`<small>${t.ppl}名・${mins(t.at)}分</small><b>${yen(sum(L))}</b>`:'<small>空席</small>'}</button>`}).join('')}</div>`;
 const stkV=()=>[...new Set(F.d.menu.map(m=>m.cat))].map(c=>`<h3 class="min">${E(c)}</h3>${F.d.menu.filter(m=>m.cat===c).map(m=>`<div class="st"><span>${E(m.name)}<small>${yen(m.price)}${m.hours?'・'+E(m.hours):''}</small></span><div class="seg">${['販売中','売切','非表示'].map(s=>`<button data-a="stock" data-id="${E(m.id)}" data-s="${s}" class="${s==='売切'?'r':''}" aria-pressed="${m.st===s}">${s}</button>`).join('')}</div></div>`).join('')}`).join('');
 const base=location.href.split('#')[0],link=t=>`${base}#t=${encodeURIComponent(t.no)}&k=${encodeURIComponent(t.key)}`;
-const qrV=()=>{if(DEMO)return '<div class="msg"><h2 class="min">卓ごとのQRコード</h2><p>お店用の設定が終わると、ここに全卓分のQRコードが並び、そのまま印刷できます。</p></div>';
+const qrV=()=>{if(DEMO)return '<div class="msg"><h2 class="min">卓ごとのQRコード</h2><p>QRコードの印刷は、本番用の画面でできます。</p></div>';
  return `<div class="tools"><button data-a="print">印刷する</button></div><div class="qrs">${F.d.tables.map(t=>{const q=qrcode(0,'M');q.addData(link(t));q.make();return `<div class="qr"><strong>${N(t.no)}</strong><img src="${q.createDataURL(6,12)}" alt="${N(t.no)}のQRコード"><small>スマホで読み取ってご注文ください</small></div>`}).join('')}</div>`};
 const billSum=()=>{const t=F.d.tables.find(x=>x.no===tno);return sum(F.d.lines.filter(l=>l.ses===t.ses))};
 const tv=()=>{const t=F.d.tables.find(x=>x.no===tno),er=ferr?`<p class="err" role="alert">${E(ferr)}</p>`:'';
@@ -681,14 +688,15 @@ F.on=async(a,d,b)=>{
  else if(a==='move')run({a:'move',t:tno,to:d.t},()=>{sure='';F.modal=null});
  else if(a==='as'){me={t:d.t,k:'d'};F.hide();await C.load();view('cust')}
  else if(a==='print')print()};
+if(DEMO)C.root.addEventListener('click',e=>{const a=e.target.closest('a[target]');if(a){e.preventDefault();C.toast('練習用なので、LINEやGoogleは開きません')}},true);
 /* ================= 起動 ================= */
 function view(v){for(const i of['cust','staff'])$('#'+i).hidden=i!==v;document.querySelectorAll('#demo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(v==='cust')spy()}
 drawC();drawF();
-if(DEMO){document.body.classList.add('demo');$('#demo').onclick=e=>{const b=e.target.closest('button');b&&view(b.dataset.v)};C.start();F.start()}
+if(DEMO){document.body.classList.add('demo');$('#demo').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v)return view(b.dataset.v);let no;try{no=practice(b.dataset.d==='reset')}catch(x){return F.toast(x.message)}if(b.dataset.d==='reset'){me={t:'C1',k:'d'};keep.set('napo-line',0);keep.set('napo-gate',0);cart=[];F.modal=null;F.sheet()}else{tab='注文';place='すべて';view('staff')}F.raw='';C.raw='';F.load();C.load();(innerWidth<1000&&!$('#cust').hidden?C:F).toast(no?N(no)+'から練習の注文が入りました':'最初に戻しました')};C.start();F.start()}
 else if(H.get('staff')){view('staff');F.start()}
 else if(H.get('t'))C.start();
 else{C.fatal='卓に置いてあるQRコードを、スマホのカメラで読み取ってください。';drawC()}
-addEventListener('hashchange',()=>{if(!DEMO)location.reload()});
+addEventListener('hashchange',()=>{if(API)location.reload()});
 setInterval(()=>{if(F.d&&!F.modal&&!document.hidden)drawF()},30000);
 }
 </script>
