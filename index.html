@@ -112,7 +112,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px s
 .it span{flex:1}.it small{display:block;font-size:15px;color:var(--red)}.it b{font-size:22px;white-space:nowrap}
 .all{width:100%;text-align:center;font-weight:700;background:var(--ink);color:#fff;min-height:50px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));align-items:start}.two>section+section{border-left:1px solid #7d7168}.two h3 b{background:var(--paper);color:var(--ink);border-radius:10px;padding:0 10px;margin-left:8px;font-family:'Zen Kaku Gothic New',sans-serif}.none{padding:10px 14px 20px;color:#C9C0B2}
-.tk.dr header{background:#A9CFE3;color:#14304F}.tk.dr.late header{background:var(--red);color:#fff}.tools button b{margin-left:6px}
+.tk.dr header{background:#A9CFE3;color:#14304F}.tk.dr.late header{background:var(--red);color:#fff}.tools button b{margin-left:6px}.new{text-decoration:none;background:#14304F;color:#fff;border-radius:3px;padding:2px 7px;font-size:13px;font-weight:700;margin-right:4px}
 .tbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;padding:14px}
 .tb{border-radius:4px;padding:12px;min-height:112px;border:1.5px solid #7d7168;display:flex;flex-direction:column;justify-content:space-between}
 .tb strong{font-size:24px;line-height:1.1}.tb.on{background:var(--paper);color:var(--ink);border-color:var(--paper)}.tb b{font-size:19px}.tb small{font-size:14px}
@@ -283,7 +283,7 @@ function stats(bills, lines, now, days) {
     var m = {};
     bills.forEach(function (b) {
       var k = key(b) || '未回答', r = m[k] = m[k] || { k: k, n: 0, ppl: 0, sum: 0, sp: 0 };
-      r.n++; r.ppl += b.ppl; if (b.gross) { r.sum += b.gross; r.sp += b.ppl; }
+      r.n++; r.ppl += b.ppl; if (b.gross && b.ppl) { r.sum += b.gross; r.sp += b.ppl; }
     });
     return order.concat(['未回答']).filter(function (k) { return m[k]; }).map(function (k) { return m[k]; });
   }
@@ -293,9 +293,9 @@ function stats(bills, lines, now, days) {
     lines.forEach(function (l) { if (f(on[l.ses])) { var r = m[l.name] = m[l.name] || { k: l.name, n: 0, sum: 0 }; r.n += l.qty; r.sum += l.price * l.qty; } });
     return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, n);
   }
-  var T = { n: bills.length, ppl: 0, sum: 0, sp: 0, gn: 0, stay: 0, sn: 0, line: 0, rev: 0, used: 0, more: 0 }, ord = {}, sv = {}, hrs = [], i;
+  var T = { n: bills.length, ppl: 0, pn: 0, sum: 0, sp: 0, gn: 0, stay: 0, sn: 0, line: 0, rev: 0, used: 0, more: 0 }, ord = {}, sv = {}, hrs = [], i;
   bills.forEach(function (b) {
-    T.ppl += b.ppl; if (b.gross) { T.sum += b.gross; T.sp += b.ppl; T.gn++; }
+    T.ppl += b.ppl; T.pn += b.ppl ? 1 : 0; if (b.gross && b.ppl) { T.sum += b.gross; T.sp += b.ppl; T.gn++; }
     if (b.from && b.at > b.from) { T.stay += (b.at - b.from) / 6e4; T.sn++; }
     T.line += b.line ? 1 : 0; T.rev += b.rev ? 1 : 0;
   });
@@ -307,7 +307,7 @@ function stats(bills, lines, now, days) {
   for (i = 0; i < 24; i++) hrs.push((i + 5) % 24 + '時台');
   return { days: days, total: T,
     visit: tally(function (b) { return b.visit; }, ANS.visit), src: tally(function (b) { return b.src; }, ANS.src), grp: tally(function (b) { return b.grp; }, ANS.grp),
-    size: tally(function (b) { return b.ppl >= 7 ? '7名以上' : b.ppl >= 5 ? '5〜6名' : b.ppl >= 3 ? '3〜4名' : b.ppl + '名'; }, ['1名', '2名', '3〜4名', '5〜6名', '7名以上']),
+    size: tally(function (b) { return b.ppl >= 7 ? '7名以上' : b.ppl >= 5 ? '5〜6名' : b.ppl >= 3 ? '3〜4名' : b.ppl ? b.ppl + '名' : ''; }, ['1名', '2名', '3〜4名', '5〜6名', '7名以上']),
     dow: tally(function (b) { return '日月火水木金土'.charAt(new Date((bizDay(b.from || b.at)) * 864e5).getUTCDay()) + '曜'; }, ['月曜', '火曜', '水曜', '木曜', '金曜', '土曜', '日曜']),
     hour: tally(function (b) { return jst(b).getUTCHours() + '時台'; }, hrs),
     items: top(function () { return true; }, 10), first: top(function (b) { return b.visit === 'はじめて'; }, 5), again: top(function (b) { return b.visit && b.visit !== 'はじめて'; }, 5),
@@ -336,11 +336,26 @@ function core(S, now, q) {
   function needT() { if (!T) throw userErr('卓が見つかりません'); }
   var hold = S.hold();                 // 混雑時の一時停止： '' / '焼き場' / 'すべて'
   function held(m) { return hold === 'すべて' || (!!hold && m.place.indexOf(hold) >= 0); }
+  // 席についたらすぐ注文できるように、最初の注文（または呼び出し）で自動的に来店を始める
+  var old = !staff && T.ses && T.at && bizDay(T.at) < bizDay(now);       // 会計済みを押し忘れた前日の来店
+  var can = !staff && (!T.ses || old) && inHours(S.hours(), now);
+  function begin() {
+    if (T.ses && !old) return;
+    if (!can) throw userErr('ただいまスマホ注文の受付時間外です。スタッフにお声がけください');
+    if (old) {
+      var L = S.lines().filter(function (l) { return l.ses === T.ses && l.st !== '取消'; });
+      if (L.length) S.addBill({ at: T.at, t: T.no, ppl: T.ppl, total: L.reduce(function (n, l) { return n + l.price * l.qty; }, 0), from: T.at, ses: T.ses, gross: 0, visit: T.visit, src: T.src, grp: T.grp, line: T.line, rev: T.rev });
+      S.calls().forEach(function (c) { if (c.ses === T.ses) S.endCall(c); });
+    }
+    var p = {}; Object.keys(GONE).forEach(function (k) { p[k] = GONE[k]; });
+    p.ses = 'S' + now + '-' + T.no; p.at = now; old = false; can = false;
+    S.setTable(T, p);
+  }
   function answers(v, all) {           // お客さんからは空欄のところだけ。店からは書き直しもできる
     var p = {}; v = v || {};
     Object.keys(ANS).forEach(function (k) { if (v[k] !== undefined && (ANS[k].indexOf(v[k]) >= 0 || (all && v[k] === '')) && (all || !T[k])) p[k] = v[k]; });
     if (v.line) p.line = 1; if (v.rev) p.rev = 1;
-    if (all && v.ppl !== undefined) p.ppl = Math.max(1, Math.min(60, Number(v.ppl) || 1));
+    if (v.ppl !== undefined && (all || !T.ppl)) p.ppl = Math.max(all ? 0 : 1, Math.min(60, Math.floor(Number(v.ppl)) || 0));
     return p;
   }
   var ids = {}; (q.ids || []).forEach(function (i) { ids[i] = 1; });
@@ -349,10 +364,9 @@ function core(S, now, q) {
     case 'view': break;
     case 'order':
       needT();
-      if (!T.ses) throw userErr('ただいまこの卓は受付前です。スタッフにお声がけください');
-      if (!q.ses || q.ses !== T.ses) throw userErr('お席の情報が変わりました。画面を開き直してください');
-      if (!/^O[\w-]{8,40}$/.test(q.oid || '')) throw userErr('注文を送れませんでした。もう一度お試しください');
       if (S.lines().some(function (l) { return l.oid === q.oid; })) break;   // 二重送信はここで止める
+      if (q.ses && (old || q.ses !== T.ses)) throw userErr('お席の情報が変わりました。画面を開き直してください');
+      if (!/^O[\w-]{8,40}$/.test(q.oid || '')) throw userErr('注文を送れませんでした。もう一度お試しください');
       if (!Array.isArray(q.items) || !q.items.length || q.items.length > 30) throw userErr('一度に送れるのは30種類までです');
       var menu = S.menu();
       var add = [];
@@ -377,6 +391,8 @@ function core(S, now, q) {
             opt: names.join('・'), price: i ? 0 : price, qty: qty, place: p, st: '受付', done: 0 });
         });
       });
+      begin();
+      add.forEach(function (l) { l.ses = T.ses; });
       S.addLines(add);
       break;
     case 'ans':
@@ -386,8 +402,9 @@ function core(S, now, q) {
       if (Object.keys(pat).length) S.setTable(T, pat);
       break;
     case 'call':
-      if (!T.ses) throw userErr('スタッフに直接お声がけください');
       if (['スタッフを呼ぶ', 'お水', 'おしぼり', '取り皿・箸', 'お会計'].indexOf(q.kind) < 0) throw userErr('もう一度お試しください');
+      if (q.ses && q.ses !== T.ses) throw userErr('お席の情報が変わりました。画面を開き直してください');
+      begin();
       if (!S.calls().some(function (c) { return c.ses === T.ses && c.kind === q.kind; }))
         S.addCall({ id: 'C' + now + '-' + T.no, ses: T.ses, t: T.no, kind: q.kind, at: now });
       break;
@@ -406,7 +423,7 @@ function core(S, now, q) {
         if (T.ses) throw userErr(T.no + '番はすでに使用中です');
         var sit = {}, ov = answers(q.v, true);
         Object.keys(GONE).forEach(function (k) { sit[k] = ov[k] !== undefined ? ov[k] : GONE[k]; });
-        sit.ses = 'S' + now + '-' + T.no; sit.at = now; sit.ppl = sit.ppl || 1;
+        sit.ses = 'S' + now + '-' + T.no; sit.at = now;
         S.setTable(T, sit);
       } else if (q.a === 'close') {
         needT();
@@ -415,6 +432,7 @@ function core(S, now, q) {
         if (Number(q.total) !== sum) throw userErr('注文が変わり、合計が' + sum + '円になりました。Uレジの金額を確認してください');
         var gross = Number(q.gross) || 0;
         if (!(gross >= 0 && gross <= 1e7)) throw userErr('お会計の総額を確認してください');
+        if (!T.ppl && Number(q.ppl) > 0) T.ppl = Math.min(60, Math.floor(Number(q.ppl)));
         if (bill.length || gross) S.addBill({ at: now, t: T.no, ppl: T.ppl, total: sum, from: T.at, ses: T.ses, gross: Math.round(gross), visit: T.visit, src: T.src, grp: T.grp, line: T.line, rev: T.rev });
         S.calls().forEach(function (c) { if (c.ses === T.ses) S.endCall(c); });
         S.setTable(T, GONE);
@@ -442,9 +460,10 @@ function core(S, now, q) {
     out.tables = S.tables(); out.lines = live(); out.calls = S.calls();
   } else {
     out.menu = out.menu.filter(function (m) { return m.st !== '非表示' && (m.ok || m.held || m.st === '売切'); });
-    out.t = T.no; out.ses = T.ses; out.ans = { visit: T.visit, src: T.src, grp: T.grp };
+    if (old) { T = { no: T.no, ses: '', ppl: 0, visit: '', src: '', grp: '' }; }
+    out.t = T.no; out.ses = T.ses; out.can = can; out.ans = { ppl: T.ppl, visit: T.visit, src: T.src, grp: T.grp };
     out.lines = T.ses ? S.lines().filter(function (l) { return l.ses === T.ses; }) : [];
-    out.calls = S.calls().filter(function (c) { return c.ses === T.ses; }).map(function (c) { return c.kind; });
+    out.calls = S.calls().filter(function (c) { return T.ses && c.ses === T.ses; }).map(function (c) { return c.kind; });
   }
   return out;
 }
@@ -462,7 +481,7 @@ const sum=a=>a.reduce((n,l)=>n+(l.st==='取消'?0:l.price*l.qty),0);
 const kp=DEMO?'practice-':'',keep={get(k){try{return JSON.parse(localStorage.getItem(kp+k))}catch{return null}},set(k,v){try{localStorage.setItem(kp+k,JSON.stringify(v))}catch{}}};
 /* ---- 見本用の受付（このページの中だけ） ---- */
 const D={menu:MENU0.map(m=>({...m})),tables:['C1','C3','C6','T11','T13','T17','T21','T23','T25','T27','T30'].map(no=>({no,key:'d',...GONE})),lines:[],calls:[],hold:'',bills:[]};
-const demoS={hold:()=>D.hold,setHold:v=>{D.hold=v},addBill:b=>{D.bills.push(b)},bills:()=>D.bills,staffKey:()=>'demo',menu:()=>D.menu,tables:()=>D.tables,lines:()=>D.lines,calls:()=>D.calls,addLines:a=>{D.lines.push(...a)},
+const demoS={hours:()=>'',hold:()=>D.hold,setHold:v=>{D.hold=v},addBill:b=>{D.bills.push(b)},bills:()=>D.bills,staffKey:()=>'demo',menu:()=>D.menu,tables:()=>D.tables,lines:()=>D.lines,calls:()=>D.calls,addLines:a=>{D.lines.push(...a)},
  setLine:Object.assign,setTable:Object.assign,setMenu:Object.assign,addCall:c=>{D.calls.push(c)},endCall:c=>{D.calls=D.calls.filter(x=>x!==c)}};
 if(DEMO){
  /* 分析画面の見本。毎回同じ数字になる架空の30日分 */
@@ -470,12 +489,11 @@ if(DEMO){
  for(let d=1;d<30;d++)for(let i=0,w=new Date(d0-d*864e5).getUTCDay(),c=w>4?4:2;i<c;i++){const at=d0-d*864e5+(8+rnd()*4.5)*36e5,visit=pk(ANS.visit.concat(''),[42,20,11,18,9]),ppl=pk([1,2,3,4,6],[12,45,18,17,8]),ses='X'+d+'-'+i;
   for(let o=0,m=pk([1,2,3],[35,40,25]);o<m;o++)for(let k=0;k<2;k++){const w=M[rnd()*rnd()*10|0],x=D.menu.find(v=>v.name===w),t=at+(15+o*25)*6e4;D.lines.push({id:ses+o+k,oid:ses+o,ses,t:'1',at:t,item:x.id,name:x.name,opt:'',price:x.price,qty:1+(rnd()*ppl|0),place:x.place,st:'提供済',done:t+(x.place==='焼き場'?13:x.place==='厨房'?8:4)*6e4})}
   D.bills.push({at:at+(70+rnd()*50)*6e4,from:at,t:'1',ppl,ses,total:1,gross:Math.round(ppl*(visit==='はじめて'?2900:3400)*(.85+rnd()*.35)),visit,src:visit==='はじめて'?pk(ANS.src,[14,34,20,9,12,9,2]):'',grp:ppl===1?'ひとり':pk(ANS.grp.slice(1),[34,16,14,28,8]),line:+(rnd()<.36),rev:+(rnd()<.2)})}
- core(demoS,Date.now(),{staff:'demo',a:'open',t:'C1',v:{ppl:2}});
 }
 const past=D.lines.slice(),old=D.bills.slice();
 function practice(reset){
  const n=Date.now(),by=s=>D.menu.find(m=>m.name===s),go=(min,q)=>core(demoS,n-min*6e4,q);
- if(reset){D.lines=past.slice();D.bills=old.slice();D.calls=[];D.hold='';D.menu.forEach((m,i)=>m.st=MENU0[i].st);D.tables.forEach(t=>Object.assign(t,GONE));go(0,{staff:'demo',a:'open',t:'C1',v:{ppl:2}});return}
+ if(reset){D.lines=past.slice();D.bills=old.slice();D.calls=[];D.hold='';D.menu.forEach((m,i)=>m.st=MENU0[i].st);D.tables.forEach(t=>Object.assign(t,GONE));return}
  const T=D.tables.filter(t=>t.no!=='C1'),t=T.find(t=>!t.ses)||T[n%T.length];
  if(!t.ses)go(0,{staff:'demo',a:'open',t:t.no,v:{ppl:2+n%3}});
  const L=[[['月見つくね',2],['大串 ねぎま',3,'塩'],['草原レバー鉄板焼き',1]],[['生檸檬サワー',2],['鶏白湯煮込み',1],['レバー',2,'タレ']],[['馬刺し三種盛り',1],['生ビール',2],['手羽唐',1]],[['おまかせ5本盛り',1],['ハイボール',2],['冷やしトマト',1]]][n%4];
@@ -516,17 +534,22 @@ const SK={get(){try{return localStorage.getItem('napo-staff')||''}catch{return '
 if(!DEMO&&H.get('staff'))SK.set(H.get('staff'));
 const REAL=DEMO&&API?SK.get():'';
 let me=DEMO?{t:'C1',k:'d'}:{t:H.get('t'),k:H.get('k')},cart=[],cartKey='',oid=uid(),pick=null,err='',adult=false,wait=false,noAsk=false,said={};
+const reopen=()=>{keep.set('napo-ses',null);C.again=true;location.reload()};
 const C=App('cust',()=>me,DEMO?1500:15000,()=>drawC());
 const total=()=>cart.reduce((n,c)=>n+c.price*c.qty,0);
-const save=()=>keep.set('napo-cart',{key:cartKey,cart,oid});
+const save=()=>keep.set('napo-cart',{key:cartKey,cart,oid,at:Date.now()});
 const man=m=>C.d.menu.find(x=>x.id===m);
+const seal=d=>{const o=keep.get('napo-ses');if(o)keep.set('napo-ses',{...o,at:Date.now()})};
 function drawC(){
  const d=C.d,r=C.root;if(C.modal===revV&&$('.veil',r))return;
- if(C.fatal||!d){r.innerHTML=`<div class="msg" style="color:var(--ink)"><h2 class="min">${C.bye?'ご来店<br>ありがとうございました':C.fatal?'席のQRコードから<br>お入りください':C.off?'つながりませんでした':'メニューを開いています'}</h2><p>${E(C.fatal||(C.off?'電波を確認しています。そのままお待ちください。':''))}</p>${C.bye&&REVIEW_URL&&ate.length?'<div class="act"><button class="sec" style="flex:1" data-a="rev">今日の感想を書く</button></div>':''}</div>`;return}
- if(!DEMO){if(me.ses&&me.ses!==d.ses){C.bye=true;C.fatal='続けてご注文のときは、卓のQRコードを読み取り直してください。';if(C.modal!==revV){C.modal=null;C.sheet()}C.load=()=>{};return drawC()}me.ses=d.ses}
+ if(C.fatal||!d){r.innerHTML=`<div class="msg" style="color:var(--ink)"><h2 class="min">${C.bye?'ご来店<br>ありがとうございました':C.fatal?'席のQRコードから<br>お入りください':C.off?'つながりませんでした':'メニューを開いています'}</h2><p>${E(C.fatal||(C.off?'電波を確認しています。そのままお待ちください。':''))}</p>${C.bye&&REVIEW_URL&&ate.length?'<div class="act"><button class="sec" style="flex:1" data-a="rev">今日の感想を書く</button></div>':''}${C.bye?'<button class="note" style="text-decoration:underline;margin-top:18px" data-a="reopen">スタッフの案内で、もう一度注文する</button>':''}</div>`;return}
+ if(!DEMO){if(me.ses&&me.ses!==d.ses){C.bye=true;seal(d);C.fatal='続けてご注文のときは、卓のQRコードを読み取り直してください。';if(C.modal!==revV){C.modal=null;C.sheet()}C.load=()=>{};return drawC()}me.ses=d.ses;
+  const o=keep.get('napo-ses');if(!H.get('s')&&!C.again&&o&&o.t===d.t&&o.ses&&o.ses!==d.ses&&Date.now()-o.at<108e5){C.bye=true;C.load=()=>{};C.fatal='お会計は済んでいます。続けてご注文のときは、スタッフにお声がけください。';return drawC()}
+  if(d.ses)keep.set('napo-ses',{t:d.t,ses:d.ses,at:Date.now()})}
  if(!C.bye)ate=[...new Set(d.lines.filter(l=>l.st!=='取消').map(l=>l.name))].slice(0,10);
- const key=d.t+d.ses;if(key!==cartKey){cartKey=key;const s=keep.get('napo-cart');cart=s&&s.key===key?s.cart:[];oid=s&&s.key===key?s.oid:uid();adult=false;rev='';R=rnew();noAsk=false;said={};C.modal=null}
- if(LINE_ID&&d.ses&&!H.get('s')&&!keep.get('napo-line')&&keep.get('napo-gate')!==key&&!d.lines.length){const p=d.menu.find(m=>m.name==='月見つくね');
+ const key=d.t+d.ses;if(d.ses&&cartKey===d.t){cartKey=key;save()}
+ if(key!==cartKey){cartKey=key;const s=keep.get('napo-cart'),same=s&&(s.key===key||s.key===d.t)&&Date.now()-(s.at||0)<108e5;cart=same?s.cart:[];oid=same?s.oid:uid();adult=false;rev='';R=rnew();noAsk=false;said={};C.modal=null}
+ if(LINE_ID&&(d.ses||d.can)&&!H.get('s')&&!keep.get('napo-line')&&keep.get('napo-gate')!==key&&!d.lines.length){const p=d.menu.find(m=>m.name==='月見つくね');
   r.innerHTML=`<header><h1 class="min">やき鳥 ナポレオン</h1><b>${N(d.t)}卓</b></header><div class="body gate">${p&&pic(p)?`<img src="${E(pic(p))}" alt="月見つくね">`:''}<div><h2 class="min">${E(LINE_OFFER)}</h2><p>${E(LINE_NOTE)}</p><a class="go" href="${LINE_URL}" target="_blank" rel="noopener" data-a="line">LINEで登録して注文する</a><button class="sec" data-a="skip">登録せずに注文する</button><p class="note">登録したあとは、この画面に戻るとメニューが開いています。</p></div></div>`;return}
  const pos=$('.body',r)?.scrollTop||0,cats=[...new Set(d.menu.map(m=>m.cat))],sold='<span class="tag" style="background:var(--ink)">売り切れ</span>';
  const tag=m=>m.st==='売切'?sold:m.held?'<span class="tag" style="background:var(--ink)">受付休止中</span>':m.tag?`<span class="tag">${E(m.tag)}</span>`:'';
@@ -538,7 +561,7 @@ function drawC(){
   return `<section data-c="${E(c)}">${h?`<button class="hero" ${at(h)}><img src="${E(pic(h))}" alt=""><div><span>${tag(h)}<strong class="min">${E(h.name)}</strong>${E(h.desc)}</span><b>${yen(h.price)}</b></div></button>`:''}${o.map(row).join('')}<div class="cards">${p.map(card).join('')}</div></section>`};
  const n=cart.reduce((a,c)=>a+c.qty,0);
  r.innerHTML=`<header><h1 class="min">やき鳥 ナポレオン</h1><b>${N(d.t)}卓</b></header>${C.off?'<div class="off">電波が弱いようです。つなぎ直しています</div>':''}
- ${!d.ses?'<div class="off">受付前です。スタッフにお声がけください</div>':d.hold==='すべて'?'<div class="off">ただいまスマホ注文を止めています。ご注文はスタッフへどうぞ</div>':d.hold?'<div class="off">焼き台が混み合い、焼き物の受付を止めています</div>':''}
+ ${!d.ses&&!d.can?'<div class="off">スマホ注文の時間外です。スタッフにお声がけください</div>':d.hold==='すべて'?'<div class="off">ただいまスマホ注文を止めています。ご注文はスタッフへどうぞ</div>':d.hold?'<div class="off">焼き台が混み合い、焼き物の受付を止めています</div>':''}
  <nav class="cats">${cats.map((c,i)=>`<button data-a="cat" data-c="${E(c)}" aria-current="${!i}">${E(c)}</button>`).join('')}</nav>
  <div class="body menu"><div class="wrap">${cats.map(sec).join('')}<p class="foot">価格はすべて税込です。食物アレルギーのある方は、ご注文の前にスタッフへお申し出ください。焼鳥は一本ずつ炭火で焼くため、少しお時間をいただきます。</p></div></div>
  <div class="bar"><button class="sec" data-a="hist">注文履歴</button><button class="sec" data-a="callm">呼び出し</button><button class="pri" data-a="cart" ${n?'':'disabled'}>${n?`カート ${n}点　${yen(total())}`:'カート'}</button></div>`;
@@ -588,15 +611,16 @@ const reput=()=>{const t=$('#rev',C.root);if(!R.ed){rev=draft();t.value=rev}$('#
 const payV=()=>{const on=C.d.calls.includes('お会計');return `<div class="act"><button class="pri" data-a="${on&&REVIEW_URL?'rev':'call'}" data-k="お会計" ${wait||(on&&!REVIEW_URL)?'disabled':''}>${on?(REVIEW_URL?'今日の感想を書く':'お会計はお伝え済みです'):'お会計をお願いする'}</button></div>`};
 const LINE_URL='https://line.me/R/ti/p/'+encodeURIComponent(LINE_ID);
 const lineV=()=>LINE_ID&&!keep.get('napo-line')?`<aside class="line"><strong>${E(LINE_OFFER)}</strong><p>${E(LINE_NOTE)}</p><a href="${LINE_URL}" target="_blank" rel="noopener" data-a="line">LINEで友だち登録する</a></aside>`:'';
-const Q={visit:'ナポレオンは何回目ですか？',src:'何を見て来てくださいましたか？',grp:'今日はどなたと？'};
-const askV=()=>{const a={...C.d.ans,...said},k=!a.visit?'visit':a.visit==='はじめて'&&!a.src?'src':!a.grp?'grp':'';if(noAsk)return '';
- return k?`<div class="hint" style="display:block;text-align:left;margin-top:18px"><strong>${Q[k]}</strong><p class="note" style="margin:2px 0 10px">お店づくりの参考にします。お名前は伺いません。</p><div class="pick">${ANS[k].map(o=>`<button data-a="ans" data-g="${k}" data-v="${o}">${o}</button>`).join('')}<button data-a="noask" style="border-color:transparent;background:none;font-weight:500">答えない</button></div></div>`:''};
+const Q={ppl:'何名様ですか？',visit:'ナポレオンは何回目ですか？',src:'何を見て来てくださいましたか？',grp:'今日はどなたと？'};
+const askV=()=>{const a={...C.d.ans,...said},k=!a.ppl?'ppl':!a.visit?'visit':a.visit==='はじめて'&&!a.src?'src':!a.grp?'grp':'';if(noAsk)return '';
+ return k?`<div class="hint" style="display:block;text-align:left;margin-top:18px"><strong>${Q[k]}</strong><p class="note" style="margin:2px 0 10px">お店づくりの参考にします。お名前は伺いません。</p><div class="pick">${(k==='ppl'?[1,2,3,4,5,6,7]:ANS[k]).map(o=>`<button data-a="ans" data-g="${k}" data-v="${o}">${k==='ppl'?(o===7?'7名以上':o+'名'):o}</button>`).join('')}<button data-a="noask" style="border-color:transparent;background:none;font-weight:500">答えない</button></div></div>`:''};
 const tell=v=>ask({...me,a:'ans',ses:C.d.ses,v}).catch(()=>{});
 const doneV=()=>`<div class="msg"><h2 class="min">ご注文を承りました</h2><p>お席でお待ちください。</p>${askV()||lineV()}<div class="act"><button class="sec" data-a="hist">注文履歴</button><button class="pri" data-a="x">メニューに戻る</button></div></div>`;
 function put(m,opts,pr,q){const o=cart.find(c=>c.id===m.id&&c.opts.join()===opts.join());if(o)o.qty=Math.min(20,o.qty+q);else if(cart.length>=30)return C.toast('一度に送れるのは30種類までです');
  else cart.push({id:m.id,name:m.name,opts,price:pr,qty:q,alc:m.alc,grill:m.place.includes('焼き場')});oid=uid();err='';save();C.toast(m.name+' をカートに入れました')}
 C.on=async(a,d)=>{
  if(a==='x'){C.hide();drawC()}
+ else if(a==='reopen')reopen();
  else if(a==='rev'){C.show(revV)}
  else if(a==='revpick'){const L=R.sel[d.g],k=L.indexOf(d.n),one=d.g==='who'||d.g==='next';if(one)L.length=0;if(k<0)L.push(d.n);else if(!one)L.splice(k,1);
   for(const b of C.root.querySelectorAll(`[data-g="${d.g}"]`))b.setAttribute('aria-pressed',L.includes(b.dataset.n));reput()}
@@ -617,7 +641,7 @@ C.on=async(a,d)=>{
  else if(a==='line'){keep.set('napo-line',1);tell({line:1});setTimeout(drawC,400)}
  else if(a==='skip'){keep.set('napo-gate',cartKey);drawC()}
  else if(a==='callm'){err='';C.show(callV)}
- else if(a==='call'){wait=true;err='';C.sheet();try{await C.send({a:'call',kind:d.k})}catch(e){err=e.message}wait=false;if(!err&&d.k==='お会計'&&REVIEW_URL){revMsg='';C.modal=null;drawC();C.show(revV)}else{C.sheet();if(!err)C.toast('スタッフにお伝えしました')}DEMO&&F.load()}
+ else if(a==='call'){wait=true;err='';C.sheet();try{await C.send({a:'call',ses:C.d.ses,kind:d.k})}catch(e){err=e.message}wait=false;if(!err&&d.k==='お会計'&&REVIEW_URL){revMsg='';C.modal=null;drawC();C.show(revV)}else{C.sheet();if(!err)C.toast('スタッフにお伝えしました')}DEMO&&F.load()}
  else if(a==='order'){if(wait)return;if(cart.some(c=>c.alc)&&!adult){err='お酒の確認にチェックを入れてください';return C.sheet()}
   wait=true;err='';C.sheet();let ok;try{ok=await C.send({a:'order',ses:C.d.ses,oid,items:cart.map(c=>({id:c.id,qty:c.qty,opts:c.opts}))})}catch(e){err=e.message}wait=false;
   if(ok){cart=[];oid=uid();save();C.modal=doneV;drawC();DEMO&&F.load()}else{err=err||'もう一度お試しください';C.sheet()}}};
@@ -646,32 +670,32 @@ const anaV=()=>{const s=F.stats,tb=`<div class="tools">${[[1,'今日'],[7,'7日�
  const t=s.total;if(!t.n)return tb+'<div class="msg"><h2 class="min">まだ記録がありません</h2><p>卓を「会計済み」にすると、ここに集まります。</p></div>';
  const v=s.visit.filter(r=>r.k!=='未回答'),vn=v.reduce((n,r)=>n+r.n,0),vf=(v.find(r=>r.k==='はじめて')||{n:0}).n,g=r=>r.n+'組',c=r=>'客単価 '+per(r);
  const box=(h,L,n=c)=>L.length?`<section><h3 class="min">${h}</h3>${bars(L,g,n)}</section>`:'',it=(h,L)=>L.length?`<section><h3 class="min">${h}</h3>${bars(L,r=>r.n+'点')}</section>`:'';
- return tb+(DEMO?'<p class="cap">架空の数字による練習用の画面です</p>':'')+`<div class="kpi"><div><span>客単価（税込）</span><b>${per(t)}</b><small>総額を入れた${t.gn}組から</small></div><div><span>来店</span><b>${t.n}組 ${t.ppl}名</b><small>1組 平均${(t.ppl/t.n).toFixed(1)}名</small></div><div><span>2回目以上の割合</span><b>${pct(vn-vf,vn)}</b><small>回答した${vn}組から</small></div><div><span>平均の滞在</span><b>${t.sn?Math.round(t.stay/t.sn)+'分':'—'}</b><small>着席から会計まで</small></div><div><span>スマホで追加注文</span><b>${pct(t.more,t.used)}</b><small>2回以上注文した組</small></div><div><span>LINE登録ボタン</span><b>${pct(t.line,t.n)}</b><small>押した${t.line}組</small></div><div><span>口コミボタン</span><b>${pct(t.rev,t.n)}</b><small>押した${t.rev}組</small></div>${s.serve.map(r=>`<div><span>${E(r.k)}の提供時間</span><b>${r.min}分</b><small>${r.n}品の平均</small></div>`).join('')}</div>
+ return tb+(DEMO?'<p class="cap">架空の数字による練習用の画面です</p>':'')+`<div class="kpi"><div><span>客単価（税込）</span><b>${per(t)}</b><small>総額を入れた${t.gn}組から</small></div><div><span>来店</span><b>${t.n}組 ${t.ppl}名</b><small>${t.pn?'1組 平均'+(t.ppl/t.pn).toFixed(1)+'名':'人数は未入力'}</small></div><div><span>2回目以上の割合</span><b>${pct(vn-vf,vn)}</b><small>回答した${vn}組から</small></div><div><span>平均の滞在</span><b>${t.sn?Math.round(t.stay/t.sn)+'分':'—'}</b><small>着席から会計まで</small></div><div><span>スマホで追加注文</span><b>${pct(t.more,t.used)}</b><small>2回以上注文した組</small></div><div><span>LINE登録ボタン</span><b>${pct(t.line,t.n)}</b><small>押した${t.line}組</small></div><div><span>口コミボタン</span><b>${pct(t.rev,t.n)}</b><small>押した${t.rev}組</small></div>${s.serve.map(r=>`<div><span>${E(r.k)}の提供時間</span><b>${r.min}分</b><small>${r.n}品の平均</small></div>`).join('')}</div>
  ${t.n<30?`<p class="cap">まだ${t.n}組なので、割合は目安として見てください</p>`:''}<div class="ana">${box('来店回数',s.visit)}${box('はじめての方のきっかけ',s.src.filter(r=>r.k!=='未回答'))}${box('どなたと',s.grp)}${box('1組の人数',s.size)}${box('曜日',s.dow)}${box('来店した時間',s.hour)}${it('スマホで出た品',s.items)}${it('はじめての方の注文',s.first)}${it('2回目以上の方の注文',s.again)}</div>`};
 const loadStats=async()=>{const n=days;try{while(await F.send({a:'stats',days:n})===null)await new Promise(r=>setTimeout(r,300));if(n===days)drawF()}catch(e){F.toast(e.message)}};
 const holdV=()=>`<div class="top"><h2 class="min">スマホ注文の受付</h2>${X}</div><div class="pick" style="flex-direction:column">${[['','受け付ける'],['焼き場','焼き物だけ止める'],['すべて','すべて止める']].map(([v,n])=>`<button data-a="hold" data-v="${v}" aria-pressed="${F.d.hold===v}">${n}</button>`).join('')}</div><p class="note">止めているあいだ、お客さんの画面に案内が出ます。ラストオーダー後は「すべて止める」にしてください。</p>`;
 const at=(l,p)=>p==='すべて'||(p==='料理'?/焼き場|厨房/.test(l.place):l.place.includes(p));
 const cards=p=>{const g={};for(const l of open())if(at(l,p))(g[l.oid]=g[l.oid]||[]).push(l);
- return Object.values(g).sort((a,b)=>a[0].at-b[0].at).map(L=>`<article class="tk ${p==='ドリンク'?'dr':''} ${mins(L[0].at)>=15?'late':''}"><header><b>${N(L[0].t)}</b><span>${mins(L[0].at)}分経過</span></header>${L.map(l=>`<button class="it" data-a="done" data-ids="${E(l.id)}"><span>${E(l.name)}${l.opt?`<small>${E(l.opt)}</small>`:''}</span><b>×${l.qty}</b></button>`).join('')}<button class="all" data-a="done" data-ids="${E(L.map(l=>l.id).join(' '))}">${p==='ドリンク'?'ドリンクを':p==='すべて'?'':'料理を'}全部出した</button></article>`).join('')};
+ return Object.values(g).sort((a,b)=>a[0].at-b[0].at).map(L=>`<article class="tk ${p==='ドリンク'?'dr':''} ${mins(L[0].at)>=15?'late':''}"><header><b>${N(L[0].t)}</b><span>${F.d.lines.some(l=>l.ses===L[0].ses&&l.at<L[0].at)?'':'<u class="new">最初の注文</u> '}${mins(L[0].at)}分経過</span></header>${L.map(l=>`<button class="it" data-a="done" data-ids="${E(l.id)}"><span>${E(l.name)}${l.opt?`<small>${E(l.opt)}</small>`:''}</span><b>×${l.qty}</b></button>`).join('')}<button class="all" data-a="done" data-ids="${E(L.map(l=>l.id).join(' '))}">${p==='ドリンク'?'ドリンクを':p==='すべて'?'':'料理を'}全部出した</button></article>`).join('')};
 const ordV=()=>{const n=p=>open().filter(l=>at(l,p)).length,sec=p=>{const c=cards(p);return `<section><h3 class="min">${p}<b>${n(p)}</b></h3>${c?`<div class="tks">${c}</div>`:`<p class="none">未提供の${p}はありません</p>`}</section>`};
  return `<div class="tools">${[['すべて','両方'],['料理','料理'],['ドリンク','ドリンク'],['焼き場','焼き場だけ'],['厨房','厨房だけ']].map(([p,t])=>`<button data-a="place" data-p="${p}" aria-pressed="${p===place}">${t}${/料理|ドリンク/.test(p)&&n(p)?`<b>${n(p)}</b>`:''}</button>`).join('')}${snd?'':'<button data-a="snd">通知音を出す</button>'}<button data-a="holdm" aria-pressed="${!!F.d.hold}">${F.d.hold?(F.d.hold==='すべて'?'全注文を停止中':'焼き物を停止中'):'混雑時に止める'}</button></div>
  ${/焼き場|ドリンク/.test(place)&&n(place)?`<div class="tot">${totals(open().filter(l=>at(l,place)))}</div>`:''}
  ${place==='すべて'?`<div class="two">${sec('料理')}${sec('ドリンク')}</div>`:sec(place)}
  <p class="note" style="color:#C9C0B2;padding:0 14px 20px">出した品をタップすると消えます。15分を過ぎると赤くなります。音は、選んでいる持ち場の注文と呼び出しで鳴ります。</p>`};
-const tblV=()=>`<div class="tbs">${F.d.tables.map(t=>{const L=F.d.lines.filter(l=>l.ses===t.ses&&t.ses);return `<button class="tb ${t.ses?'on':''}" data-a="tb" data-t="${E(t.no)}"><strong>${N(t.no)}</strong>${t.ses?`<small>${t.ppl}名・${mins(t.at)}分</small><b>${yen(sum(L))}</b>`:'<small>空席</small>'}</button>`}).join('')}</div>`;
+const tblV=()=>`<div class="tbs">${F.d.tables.map(t=>{const L=F.d.lines.filter(l=>l.ses===t.ses&&t.ses);return `<button class="tb ${t.ses?'on':''}" data-a="tb" data-t="${E(t.no)}"><strong>${N(t.no)}</strong>${t.ses?`<small>${t.ppl?t.ppl+'名':'人数未入力'}・${mins(t.at)}分</small><b>${yen(sum(L))}</b>`:'<small>空席</small>'}</button>`}).join('')}</div>`;
 const stkV=()=>[...new Set(F.d.menu.map(m=>m.cat))].map(c=>`<h3 class="min">${E(c)}</h3>${F.d.menu.filter(m=>m.cat===c).map(m=>`<div class="st"><span>${E(m.name)}<small>${yen(m.price)}${m.hours?'・'+E(m.hours):''}</small></span><div class="seg">${['販売中','売切','非表示'].map(s=>`<button data-a="stock" data-id="${E(m.id)}" data-s="${s}" class="${s==='売切'?'r':''}" aria-pressed="${m.st===s}">${s}</button>`).join('')}</div></div>`).join('')}`).join('');
 const base=location.href.split('#')[0],link=t=>`${base}#t=${encodeURIComponent(t.no)}&k=${encodeURIComponent(t.key)}`;
 const qrV=()=>{if(DEMO)return '<div class="msg"><h2 class="min">卓ごとのQRコード</h2><p>QRコードの印刷は、本番用の画面でできます。</p></div>';
  return `<div class="tools"><button data-a="print">印刷する</button></div><div class="qrs">${F.d.tables.map(t=>{const q=qrcode(0,'M');q.addData(link(t));q.make();return `<div class="qr"><strong>${N(t.no)}</strong><img src="${q.createDataURL(6,12)}" alt="${N(t.no)}のQRコード"><small>スマホで読み取ってご注文ください</small></div>`}).join('')}</div>`};
 const billSum=()=>{const t=F.d.tables.find(x=>x.no===tno);return sum(F.d.lines.filter(l=>l.ses===t.ses))};
 const tv=()=>{const t=F.d.tables.find(x=>x.no===tno),er=ferr?`<p class="err" role="alert">${E(ferr)}</p>`:'';
- if(!t.ses)return `<div class="top"><h2 class="min">${N(t.no)}　着席</h2>${X}</div>${infoV()}${er}<div class="act"><button class="pri" data-a="open">注文の受付を始める</button></div>`;
+ if(!t.ses)return `<div class="top"><h2 class="min">${N(t.no)}　着席</h2>${X}</div>${infoV()}${er}<div class="act"><button class="pri" data-a="open">先に受付を始める</button></div><p class="note">押さなくても、お客さんがスマホで最初の注文をすると自動で始まります。</p>`;
  const L=F.d.lines.filter(l=>l.ses===t.ses),un=L.filter(l=>l.st==='受付').length;
- if(sure==='close')return `<div class="top"><h2 class="min">${N(t.no)}を会計済みにしますか</h2>${X}</div><div class="reg">Uレジに打つ金額（税込）<b>${yen(sum(L))}</b></div>${sum(L)?`<button class="tick" data-a="regi" aria-pressed="${regi===sum(L)}"><i>${regi===sum(L)?'✓':''}</i>Uレジに打ちました</button>`:''}<label class="grp" for="gross" style="display:block">お会計の総額<span style="font-weight:500;color:var(--sub)">（Uレジに出た金額・客単価の分析に使います）</span></label><input id="gross" inputmode="numeric" autocomplete="off" placeholder="例：13200" value="${E(gross)}">${un?`<p class="err">まだ出していない品が${un}件あります</p>`:''}<p class="note">口頭で受けた注文とクーポンの割引は、ここに入っていません。会計済みにすると、この卓は空席に戻り、お客さんのスマホからは注文できなくなります。</p>${er}<div class="act"><button class="sec" data-a="back">戻る</button><button class="pri" data-a="close" ${sum(L)&&regi!==sum(L)?'disabled':''}>会計済みにする</button></div>`;
+ if(sure==='close')return `<div class="top"><h2 class="min">${N(t.no)}を会計済みにしますか</h2>${X}</div><div class="reg">Uレジに打つ金額（税込）<b>${yen(sum(L))}</b></div>${sum(L)?`<button class="tick" data-a="regi" aria-pressed="${regi===sum(L)}"><i>${regi===sum(L)?'✓':''}</i>Uレジに打ちました</button>`:''}${t.ppl?'':`<p class="grp">人数<span style="font-weight:500;color:var(--sub)">（わかれば）</span></p><div class="qty"><button data-a="ppl" data-n="-1" aria-label="減らす">−</button><b>${ppl||'—'}</b><button data-a="ppl" data-n="1" aria-label="増やす">＋</button></div>`}<label class="grp" for="gross" style="display:block">お会計の総額<span style="font-weight:500;color:var(--sub)">（Uレジに出た金額・客単価の分析に使います）</span></label><input id="gross" inputmode="numeric" autocomplete="off" placeholder="例：13200" value="${E(gross)}">${un?`<p class="err">まだ出していない品が${un}件あります</p>`:''}<p class="note">口頭で受けた注文とクーポンの割引は、ここに入っていません。会計済みにすると、この卓は空席に戻り、お客さんのスマホからは注文できなくなります。</p>${er}<div class="act"><button class="sec" data-a="back">戻る</button><button class="pri" data-a="close" ${sum(L)&&regi!==sum(L)?'disabled':''}>会計済みにする</button></div>`;
  if(sure==='info')return `<div class="top"><h2 class="min">${N(t.no)}のお客さん</h2>${X}</div>${infoV()}${er}<div class="act"><button class="sec" data-a="back">戻る</button><button class="pri" data-a="saveinf">保存する</button></div>`;
  if(sure==='move')return `<div class="top"><h2 class="min">${N(t.no)}からの移動先</h2>${X}</div><div class="pick">${F.d.tables.filter(x=>!x.ses).map(x=>`<button data-a="move" data-t="${E(x.no)}">${N(x.no)}</button>`).join('')}</div><p class="note">移動したら、お客さんに新しい卓のQRコードを読み取ってもらってください。</p>${er}<div class="act"><button class="sec" data-a="back">戻る</button></div>`;
- return `<div class="top"><h2 class="min">${N(t.no)}　${t.ppl}名</h2>${X}</div><div class="hint" style="margin:0 0 6px"><span>${E([t.visit,t.src,t.grp].filter(Boolean).join('・')||'来店回数は未記入')}</span><button class="sec" data-a="editinf">書き直す</button></div>${L.map(l=>`<div class="ln" ${l.st==='取消'?'style="opacity:.5;text-decoration:line-through"':''}><span>${E(l.name)} ×${l.qty}<small>${E([l.opt,l.st].filter(Boolean).join('・'))}</small></span><b>${yen(l.price*l.qty)}</b><button class="sec" data-a="${l.st==='取消'?'uncancel':'cancel'}" data-id="${E(l.id)}">${l.st==='取消'?'戻す':'取消'}</button></div>`).join('')||'<p>まだ注文はありません。</p>'}
- <div class="sum"><span>合計（税込）</span><b>${yen(sum(L))}</b></div><p class="note" style="margin-top:0">1人あたり ${yen(Math.round(sum(L)/(t.ppl||1)))}</p>${er}
+ return `<div class="top"><h2 class="min">${N(t.no)}　${t.ppl?t.ppl+'名':''}</h2>${X}</div><div class="hint" style="margin:0 0 6px"><span>${E([t.visit,t.src,t.grp].filter(Boolean).join('・')||'来店回数は未記入')}</span><button class="sec" data-a="editinf">書き直す</button></div>${L.map(l=>`<div class="ln" ${l.st==='取消'?'style="opacity:.5;text-decoration:line-through"':''}><span>${E(l.name)} ×${l.qty}<small>${E([l.opt,l.st].filter(Boolean).join('・'))}</small></span><b>${yen(l.price*l.qty)}</b><button class="sec" data-a="${l.st==='取消'?'uncancel':'cancel'}" data-id="${E(l.id)}">${l.st==='取消'?'戻す':'取消'}</button></div>`).join('')||'<p>まだ注文はありません。</p>'}
+ <div class="sum"><span>合計（税込）</span><b>${yen(sum(L))}</b></div>${t.ppl?`<p class="note" style="margin-top:0">1人あたり ${yen(Math.round(sum(L)/t.ppl))}</p>`:''}${er}
  <div class="act" style="flex-wrap:wrap">${DEMO?`<button class="sec" data-a="as" data-t="${E(t.no)}">代わりに注文</button>`:`<a class="btn" target="_blank" rel="noopener" href="${E(link(t)+'&s=1')}">代わりに注文</a>`}<button class="sec" data-a="sure" data-s="move">卓を移動</button><button class="pri" data-a="sure" data-s="close">会計へ</button></div>`};
 F.root.addEventListener('input',e=>{if(e.target.id==='gross'){const v=e.target.value.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt()-65248)).replace(/\D/g,'').slice(0,8);e.target.value=gross=v}});
 const nap=ms=>new Promise(r=>setTimeout(r,ms));let marks=[],pumping=false,running=false;F.hold=()=>pumping;
@@ -696,15 +720,15 @@ F.on=async(a,d,b)=>{
  else if(a==='hold')run({a:'hold',v:d.v},()=>{F.modal=null});
  else if(a==='regi'){const s=billSum();regi=regi===s?-1:s;F.sheet()}
  else if(a==='tb'){regi=-1;gross='';info={visit:'',src:'',grp:''};tno=d.t;sure='';ferr='';ppl=2;F.show(tv)}
- else if(a==='ppl'){ppl=Math.max(1,Math.min(60,ppl+ +d.n));F.sheet()}
+ else if(a==='ppl'){ppl=Math.max(sure==='close'?0:1,Math.min(60,ppl+ +d.n));F.sheet()}
  else if(a==='open')run({a:'open',t:tno,v:{...info,ppl}},()=>{F.modal=null;F.toast(N(tno)+'の受付を始めました')});
- else if(a==='sure'){sure=d.s;ferr='';F.sheet()}
+ else if(a==='sure'){sure=d.s;ferr='';if(sure==='close')ppl=0;F.sheet()}
  else if(a==='back'){sure='';ferr='';F.sheet()}
  else if(a==='cancel')mark([d.id],'取消');
  else if(a==='uncancel')mark([d.id],'受付');
- else if(a==='close')run({a:'close',t:tno,ses:F.d.tables.find(x=>x.no===tno).ses,total:billSum(),gross:Number(gross)||0},()=>{sure='';gross='';F.modal=null;F.stats=null});
+ else if(a==='close')run({a:'close',t:tno,ses:F.d.tables.find(x=>x.no===tno).ses,total:billSum(),gross:Number(gross)||0,ppl},()=>{sure='';gross='';F.modal=null;F.stats=null});
  else if(a==='inf'){info[d.g]=info[d.g]===d.v?'':d.v;if(info.visit!=='はじめて')info.src='';F.sheet()}
- else if(a==='editinf'){const t=F.d.tables.find(x=>x.no===tno);info={visit:t.visit,src:t.src,grp:t.grp};ppl=t.ppl;sure='info';F.sheet()}
+ else if(a==='editinf'){const t=F.d.tables.find(x=>x.no===tno);info={visit:t.visit,src:t.src,grp:t.grp};ppl=t.ppl||2;sure='info';F.sheet()}
  else if(a==='saveinf')run({a:'ans',t:tno,ses:F.d.tables.find(x=>x.no===tno).ses,v:{...info,ppl}},()=>{sure=''});
  else if(a==='days'){days=+d.n;drawF();loadStats()}
  else if(a==='move')run({a:'move',t:tno,to:d.t},()=>{sure='';F.modal=null});
