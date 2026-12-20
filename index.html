@@ -97,6 +97,7 @@ h1,h2,h3,p{margin:0}
 .qty{display:flex;align-items:center;gap:4px}.qty button{width:44px;border:1.5px solid var(--ink);border-radius:4px;font-size:22px;text-align:center;line-height:1}
 .qty b{min-width:38px;text-align:center;font-size:19px}
 .act{display:flex;gap:12px;align-items:center;margin-top:18px}.act .pri{flex:1;font-size:16px;padding:10px}
+.cnote{margin:-4px 16px 10px;padding:10px 12px;background:var(--paper);border-left:4px solid var(--red);font-size:14px;font-weight:600;line-height:1.5}
 .ln{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 details.agg>summary{list-style:none;cursor:pointer}details.agg>summary::-webkit-details-marker{display:none}.ln>span.aggb{flex:0 0 auto;font-weight:600;font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;white-space:nowrap}details.agg[open]>summary .aggb{background:var(--line)}details.agg>.ln{padding-left:14px;font-size:14px}
 .ln>span{flex:1;font-weight:700;line-height:1.4}.ln small{display:block;font-weight:500;font-size:13px;color:var(--sub)}.ln b{white-space:nowrap}
@@ -795,7 +796,7 @@ function drawC(){
  const at=m=>`data-a="item" data-id="${E(m.id)}" ${m.ok?'':'disabled'}`;
  const row=m=>`<button class="row ${m.ok?'':'out'}" ${at(m)}>${pic(m)?`<img src="${E(pic(m))}" alt="">`:''}<span>${tag(m)}${E(m.name)}${m.desc?`<small>${E(m.desc)}</small>`:''}</span><b>${m.nf?'0円':yen(m.price)}</b><i class="plus" aria-hidden="true" style="font-style:normal">＋</i></button>`;
  const card=m=>`<button class="card ${m.ok?'':'out'}" ${at(m)}><img src="${E(pic(m))}" alt=""><span><i style="font-style:normal">${tag(m)}${E(m.name)}${m.desc?`<small>${E(m.desc)}</small>`:''}</i><b>${m.nf?'0円':yen(m.price)}</b></span></button>`;
- const sec=(c,i)=>{const a=d.menu.filter(m=>c==='名物'?isMei(m)||m.cat==='名物':m.cat===c);if(i||c!=='名物')return `<section data-c="${E(c)}"><h2 class="min">${E(c.replace(/^飲み放題 /,''))}</h2>${a.map(row).join('')}</section>`;
+ const sec=(c,i)=>{const a=d.menu.filter(m=>c==='名物'?isMei(m)||m.cat==='名物':m.cat===c);if(i||c!=='名物')return `<section data-c="${E(c)}"><h2 class="min">${E(c.replace(/^飲み放題 /,''))}</h2>${CNOTE[c]?`<p class="cnote">${E(CNOTE[c])}</p>`:''}${a.map(row).join('')}</section>`;
   const p=a.filter(pic),h=p.shift(),o=a.filter(m=>!pic(m));
   return `<section data-c="${E(c)}">${h?`<button class="hero" ${at(h)}><img src="${E(pic(h))}" alt=""><div><span>${tag(h)}<strong class="min">${E(h.name)}</strong>${E(h.desc)}</span><b>${h.nf?'0円':yen(h.price)}</b></div></button>`:''}${o.map(row).join('')}<div class="cards">${p.map(card).join('')}</div></section>`};
  const n=cart.reduce((a,c)=>a+c.qty,0);
@@ -823,6 +824,8 @@ const cartV=()=>{const alc=cart.some(c=>c.alc),quick=C.d.menu.find(m=>m.ok&&m.ta
 /* タブの並び順。ここにない分類（飲み放題・コースなど）は後ろに元の順で並ぶ */
 const CORD=['今月のおすすめ','名物','焼鳥','馬刺し','酒の肴','揚げ物','サラダ・箸休め','鉄板','鍋','ごはんもの','甘味','お酒','日本酒','ソフトドリンク'];
 const csort=a=>{const r=c=>{const i=CORD.indexOf(c);return i<0?99:i};return [...a].sort((x,y)=>r(x)-r(y))};
+/* タブの最初に出す一言 */
+const CNOTE={'日本酒':'当店の日本酒は、すべて東京農業大学（農大）ゆかりの酒蔵・農大OBが造るお酒です。'};
 const aggO=new Set();
 const agg=L=>{const R=[];for(const l of L){const cx=l.st==='取消',k=[l.name,l.opt||'',l.price,cx].join('|');let r=R.find(x=>x.k===k);if(!r)R.push(r={k,name:l.name,opt:l.opt,price:l.price,item:l.item,id:l.id,cx,qty:0,L:[]});r.qty+=l.qty;r.L.push(l)}return R};
 const stq=(r,f)=>{const c={};for(const l of r.L){const s=f(l);if(s)c[s]=(c[s]||0)+l.qty}const k=Object.keys(c);return k.length<2?k.join(''):k.map(s=>s+c[s]).join('・')};
