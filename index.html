@@ -790,12 +790,12 @@ function drawC(){
  if(key!==cartKey){cartKey=key;const s=keep.get('napo-cart'),same=s&&(s.key===key||s.key===d.t)&&Date.now()-(s.at||0)<108e5;cart=same?s.cart:[];oid=same?s.oid:uid();adult=false;rev='';R=rnew();noAsk=false;said={};C.modal=null}
  if(LINE_ID&&(d.ses||d.can)&&!H.get('s')&&!keep.get('napo-line')&&!(g=>g&&g.t===d.t&&Date.now()-g.at<108e5)(keep.get('napo-gate'))&&!d.lines.length){const p=d.menu.find(m=>m.name==='月見つくね');
   r.innerHTML=`<header><h1 class="min">やき鳥 ナポレオン</h1><b>${N(d.t)}卓</b></header><div class="body gate">${p&&pic(p)?`<img src="${E(pic(p))}" alt="月見つくね">`:''}<div><h2 class="min">${E(LINE_OFFER)}</h2><p>${E(LINE_NOTE)}</p><a class="go" href="${LINE_URL}" target="_blank" rel="noopener" data-a="line">LINEで登録して注文する</a><button class="sec" data-a="skip">登録せずに注文する</button><p class="note">登録したあとは、この画面に戻るとメニューが開いています。</p></div></div>`;return}
- const pos=$('.body',r)?.scrollTop||0,cats=csort(new Set(d.menu.map(m=>m.cat))),sold='<span class="tag" style="background:var(--ink)">売り切れ</span>';
+ const pos=$('.body',r)?.scrollTop||0,isMei=m=>/名物/.test(m.tag||''),cats=csort(new Set([...(d.menu.some(isMei)?['名物']:[]),...d.menu.map(m=>m.cat)])),sold='<span class="tag" style="background:var(--ink)">売り切れ</span>';
  const tag=m=>m.lo?'<span class="tag" style="background:var(--ink)">LO終了</span>':m.full?'<span class="tag" style="background:var(--ink)">提供終了</span>':m.nf?'<span class="tag" style="background:#067A38">飲み放題</span>':m.st==='売切'?sold:m.held?'<span class="tag" style="background:var(--ink)">受付休止中</span>':m.tag?`<span class="tag">${E(m.tag)}</span>`:'';
  const at=m=>`data-a="item" data-id="${E(m.id)}" ${m.ok?'':'disabled'}`;
  const row=m=>`<button class="row ${m.ok?'':'out'}" ${at(m)}>${pic(m)?`<img src="${E(pic(m))}" alt="">`:''}<span>${tag(m)}${E(m.name)}${m.desc?`<small>${E(m.desc)}</small>`:''}</span><b>${m.nf?'0円':yen(m.price)}</b><i class="plus" aria-hidden="true" style="font-style:normal">＋</i></button>`;
  const card=m=>`<button class="card ${m.ok?'':'out'}" ${at(m)}><img src="${E(pic(m))}" alt=""><span><i style="font-style:normal">${tag(m)}${E(m.name)}${m.desc?`<small>${E(m.desc)}</small>`:''}</i><b>${m.nf?'0円':yen(m.price)}</b></span></button>`;
- const sec=(c,i)=>{const a=d.menu.filter(m=>m.cat===c);if(i||c!=='名物')return `<section data-c="${E(c)}"><h2 class="min">${E(c.replace(/^飲み放題 /,''))}</h2>${a.map(row).join('')}</section>`;
+ const sec=(c,i)=>{const a=d.menu.filter(m=>c==='名物'?isMei(m)||m.cat==='名物':m.cat===c);if(i||c!=='名物')return `<section data-c="${E(c)}"><h2 class="min">${E(c.replace(/^飲み放題 /,''))}</h2>${a.map(row).join('')}</section>`;
   const p=a.filter(pic),h=p.shift(),o=a.filter(m=>!pic(m));
   return `<section data-c="${E(c)}">${h?`<button class="hero" ${at(h)}><img src="${E(pic(h))}" alt=""><div><span>${tag(h)}<strong class="min">${E(h.name)}</strong>${E(h.desc)}</span><b>${h.nf?'0円':yen(h.price)}</b></div></button>`:''}${o.map(row).join('')}<div class="cards">${p.map(card).join('')}</div></section>`};
  const n=cart.reduce((a,c)=>a+c.qty,0);
@@ -821,7 +821,7 @@ const cartV=()=>{const alc=cart.some(c=>c.alc),quick=C.d.menu.find(m=>m.ok&&m.ta
  ${err?`<p class="err" role="alert">${E(err)}</p>`:''}<div class="act"><button class="pri" data-a="order" ${wait?'disabled':''}>${wait?'送っています…':'この内容で注文する'}</button></div>`:''}`};
 /* 同じ品（品名・選択肢・単価が同じ）を1行にまとめる。取消は別行 */
 /* タブの並び順。ここにない分類（飲み放題・コースなど）は後ろに元の順で並ぶ */
-const CORD=['名物','焼鳥','馬刺し','酒の肴','揚げ物','サラダ・箸休め','鉄板','ごはんもの','甘味','お酒','日本酒','ソフトドリンク'];
+const CORD=['名物','焼鳥','馬刺し','酒の肴','揚げ物','サラダ・箸休め','鉄板','鍋','ごはんもの','甘味','お酒','日本酒','ソフトドリンク'];
 const csort=a=>{const r=c=>{const i=CORD.indexOf(c);return i<0?99:i};return [...a].sort((x,y)=>r(x)-r(y))};
 const aggO=new Set();
 const agg=L=>{const R=[];for(const l of L){const cx=l.st==='取消',k=[l.name,l.opt||'',l.price,cx].join('|');let r=R.find(x=>x.k===k);if(!r)R.push(r={k,name:l.name,opt:l.opt,price:l.price,item:l.item,id:l.id,cx,qty:0,L:[]});r.qty+=l.qty;r.L.push(l)}return R};
