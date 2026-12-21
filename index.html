@@ -470,7 +470,18 @@ function core(S, now, q) {
   var KANPAI = 3;   // そろわなくても、最初の注文から3分たったら出す
   function kWait(x) { return S.lines().filter(function (l) { return l.ses === x.ses && l.st === '乾杯待ち'; }); }
   function kGo(x) { kWait(x).forEach(function (l) { S.setLine(l, { st: '受付' }); }); }
-  function kFirst(x) { return !S.lines().some(function (l) { return l.ses === x.ses && /飲み放題/.test(l.opt) && l.st !== '乾杯待ち' && l.st !== '取消'; }); }
+  // 1杯目の注文かどうか：宴会でつないだ卓をまとめて見る。乾杯の杯数が人数に届くまで、最初の乾杯から10分以内なら1杯目とみなす
+  var KANPAI_WIN = 10;
+  function kFirst(x) {
+    var G = group(x), ss = {}; G.forEach(function (y) { if (y.ses) ss[y.ses] = 1; });
+    var gp = G.reduce(function (n, y) { return n + (+y.ppl || 0); }, 0);
+    var L = S.lines().filter(function (l) { return ss[l.ses] && /飲み放題/.test(l.opt) && l.st !== '取消'; });
+    if (!L.length) return true;
+    var K = L.filter(function (l) { return /乾杯/.test(l.opt); });
+    if (!K.length || K.length < L.length) return false;   // 乾杯でない飲み放題の注文がもうある＝1杯目は済んでいる
+    var n = K.reduce(function (s, l) { return s + l.qty; }, 0), t0 = Math.min.apply(null, K.map(function (l) { return l.at; }));
+    return (gp ? n < gp : true) && now - t0 < KANPAI_WIN * 6e4;
+  }
   tables.forEach(function (x) { if (!x.ses) return; var w = kWait(x); if (w.length && now - Math.min.apply(null, w.map(function (l) { return l.at; })) >= KANPAI * 6e4) kGo(x); });
   var ids = {}; (q.ids || []).forEach(function (i) { ids[i] = 1; });
 
@@ -527,7 +538,7 @@ function core(S, now, q) {
       if (staff && course) nomiStart(course, party3);
       if (staff && !T.ppl && Number(q.ppl) > 0) S.setTable(T, { ppl: Math.min(60, Math.floor(Number(q.ppl))) });
       add.forEach(function (l) { l.ses = T.ses; });
-      add.forEach(function (l) { if (kh && /乾杯/.test(l.opt) && l.st === '受付') l.st = '乾杯待ち'; });
+      // 乾杯の1杯目は止めずにすぐドリンク場へ出す（店の画面で、宴会ごとに1枚の伝票にまとめて表示する）
       S.addLines(add);
       if (kh && T.ppl && kWait(T).reduce(function (n, l) { return n + l.qty; }, 0) >= T.ppl) kGo(T);
       break;
@@ -944,9 +955,10 @@ const anaV=()=>{const s=F.stats,tb=`<div class="tools">${[[1,'今日'],[7,'7日�
 const loadStats=async()=>{const n=days;try{while(await F.send({a:'stats',days:n})===null)await new Promise(r=>setTimeout(r,300));if(n===days)drawF()}catch(e){F.toast(e.message)}};
 const holdV=()=>`<div class="top"><h2 class="min">スマホ注文の受付</h2>${X}</div><div class="pick" style="flex-direction:column">${[['','受け付ける'],['焼き場','焼き物だけ止める'],['すべて','すべて止める']].map(([v,n])=>`<button data-a="hold" data-v="${v}" aria-pressed="${F.d.hold===v}">${n}</button>`).join('')}</div><p class="note">止めているあいだ、お客さんの画面に案内が出ます。ラストオーダー後は「すべて止める」にしてください。</p>`;
 const at=(l,p)=>p==='すべて'||(p==='料理'?/焼き場|厨房/.test(l.place):l.place.includes(p));
+const kpp=l=>{const t=F.d.tables.find(x=>x.no===l.t);if(!t)return 0;return t.party?F.d.tables.filter(x=>x.party===t.party).reduce((n,x)=>n+(+x.ppl||0),0):(+t.ppl||0)};
 const isKp=l=>/乾杯/.test(l.opt),kopt=o=>o.replace(/・?乾杯/,'');
-const cards=p=>{const g={};for(const l of open())if(at(l,p)){const k=isKp(l)?'K'+l.ses:l.oid;(g[k]=g[k]||[]).push(l)}
- return Object.values(g).map(L=>L.sort((a,b)=>a.at-b.at)).sort((a,b)=>a[0].at-b[0].at).map(L=>{const K=isKp(L[0]),R=[];if(K){for(const l of L){const o=R.find(x=>x.name===l.name&&x.opt===l.opt);if(o){o.qty+=l.qty;o.id+=' '+l.id}else R.push({...l})}}else R.push(...L);return `<article class="tk ${p==='ドリンク'?'dr':''} ${mins(L[0].at)>=15?'late':''}"><header><b>${N(L[0].t)}</b><span>${K?`<u class="new">乾杯 ${L.reduce((n,l)=>n+l.qty,0)}杯まとめ</u> `:F.d.lines.some(l=>l.ses===L[0].ses&&l.at<L[0].at)?'':'<u class="new">最初の注文</u> '}${mins(L[0].at)}分経過</span></header>${R.map(l=>`<button class="it" data-a="done" data-ids="${E(l.id)}"><span>${E(l.name)}${l.opt?`<small>${E(K?kopt(l.opt):l.opt)}</small>`:''}</span><b>×${l.qty}</b></button>`).join('')}<button class="all" data-a="done" data-ids="${E(L.map(l=>l.id).join(' '))}">${p==='ドリンク'?'ドリンクを':p==='すべて'?'':'料理を'}全部出した</button></article>`}).join('')};
+const cards=p=>{const g={};for(const l of open())if(at(l,p)){const k=isKp(l)?'K'+(F.d.tables.find(x=>x.no===l.t)?.party||l.ses):l.oid;(g[k]=g[k]||[]).push(l)}
+ return Object.values(g).map(L=>L.sort((a,b)=>a.at-b.at)).sort((a,b)=>a[0].at-b[0].at).map(L=>{const K=isKp(L[0]),R=[];if(K){for(const l of L){const o=R.find(x=>x.name===l.name&&x.opt===l.opt);if(o){o.qty+=l.qty;o.id+=' '+l.id}else R.push({...l})}}else R.push(...L);return `<article class="tk ${p==='ドリンク'?'dr':''} ${mins(L[0].at)>=15?'late':''}"><header><b>${K?[...new Set(L.map(l=>l.t))].map(N).join('・'):N(L[0].t)}</b><span>${K?`<u class="new">乾杯 ${L.reduce((n,l)=>n+l.qty,0)}杯${kpp(L[0])?`／${kpp(L[0])}名`:''}</u> `:F.d.lines.some(l=>l.ses===L[0].ses&&l.at<L[0].at)?'':'<u class="new">最初の注文</u> '}${mins(L[0].at)}分経過</span></header>${R.map(l=>`<button class="it" data-a="done" data-ids="${E(l.id)}"><span>${E(l.name)}${l.opt?`<small>${E(K?kopt(l.opt):l.opt)}</small>`:''}</span><b>×${l.qty}</b></button>`).join('')}<button class="all" data-a="done" data-ids="${E(L.map(l=>l.id).join(' '))}">${p==='ドリンク'?'ドリンクを':p==='すべて'?'':'料理を'}全部出した</button></article>`}).join('')};
 const callC=()=>F.d.calls.slice().sort((a,b)=>a.at-b.at).map(c=>`<article class="cl"><b>${N(c.t)}</b><p>${E(c.kind)}<small>呼び出し・${mins(c.at)}分経過</small></p><button data-a="calldone" data-id="${E(c.id)}">対応した</button></article>`).join('');
 const ordV=()=>{const n=p=>open().filter(l=>at(l,p)).length,sec=p=>{const c=cards(p),k=callC();return `<section><h3 class="min">${p}<b>${n(p)}</b></h3>${k?`<div class="cls">${k}</div>`:''}${c?`<div class="tks">${c}</div>`:''}${n(p)?'':`<p class="none">未提供の${p}はありません</p>`}</section>`};
  return `<div class="tools">${[['すべて','両方'],['料理','料理'],['ドリンク','ドリンク'],['焼き場','焼き場だけ'],['厨房','厨房だけ']].map(([p,t])=>`<button data-a="place" data-p="${p}" aria-pressed="${p===place}">${t}${/料理|ドリンク/.test(p)&&n(p)?`<b>${n(p)}</b>`:''}</button>`).join('')}${snd?'':'<button data-a="snd">通知音を出す</button>'}<button data-a="holdm" aria-pressed="${!!F.d.hold}">${F.d.hold?(F.d.hold==='すべて'?'全注文を停止中':'焼き物を停止中'):'混雑時に止める'}</button></div>
