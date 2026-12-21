@@ -56,6 +56,7 @@ h1,h2,h3,p{margin:0}
 .row img{width:64px;height:52px;object-fit:cover;border-radius:4px;flex:none}
 .row>span{flex:1;font-weight:700;line-height:1.4}.row small{display:block;font-weight:500;font-size:13px;color:var(--sub)}
 .row b{white-space:nowrap}.plus{flex:none;width:34px;height:34px;border-radius:50%;background:var(--ink);color:#fff;font-size:22px;line-height:32px;text-align:center;font-weight:400}
+.okaw{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}.okaw>b{flex:none;font-size:13px;color:var(--sub)}.okaw>div{display:flex;gap:6px}.okaw button{flex:none;display:flex;flex-direction:column;align-items:flex-start;border:1.5px solid var(--red);border-radius:4px;padding:5px 10px;background:#fff;font-weight:700;font-size:14px;line-height:1.3;min-height:44px;text-align:left}.okaw button small{font-weight:500;font-size:11px;color:var(--sub)}.okaw button span{font-size:12px;color:var(--red)}
 .tag.mei{font-size:16px;padding:2px 9px;letter-spacing:.08em}.cats button[data-c="名物"]{font-size:18px;color:var(--red)}
 .tag{display:inline-block;background:var(--red);color:#fff;font-size:13px;font-weight:700;padding:0 6px;border-radius:3px;margin-right:6px;line-height:1.5}
 .out{opacity:.5}.foot{padding:20px 16px 0;font-size:13px;color:var(--sub)}
@@ -833,6 +834,7 @@ function drawC(){
  ${!d.ses&&!d.can?'<div class="off">スマホ注文の時間外です。スタッフにお声がけください</div>':d.hold==='すべて'?'<div class="off">ただいまスマホ注文を止めています。ご注文はスタッフへどうぞ</div>':d.hold?'<div class="off">焼き台が混み合い、焼き物の受付を止めています</div>':''}
  ${d.nomi&&d.nomi.kw?`<div class="kp"><b>乾杯のドリンクを集めています${d.nomi.kn?`（${d.nomi.kw}/${d.nomi.kn}杯）`:`（${d.nomi.kw}杯）`}</b><small>みなさんの分がそろったら、まとめてお出しします。</small><button data-a="kanpai">これで全員分そろったので出してください</button></div>`:''}
  ${d.nomi?`<div class="nomi">${E(nomiT(d.nomi.end,C.now()))}${d.nomi.tables&&d.nomi.tables.length>1?`<small>${E(d.nomi.tables.map(N).join('・'))}の宴会（${d.nomi.ppl}名）</small>`:''}${d.nomi.party?'<small>お料理はコースで順にお出しします。追加はスタッフへどうぞ</small>':''}</div>`:''}
+ ${okawV()}
  <nav class="cats">${cats.map((c,i)=>`<button data-a="cat" data-c="${E(c)}" aria-current="${!i}">${E(c.replace(/^飲み放題 /,''))}</button>`).join('')}</nav>
  <div class="body menu"><div class="wrap">${cats.map(sec).join('')}<p class="foot">価格はすべて税込です。食物アレルギーのある方は、ご注文の前にスタッフへお申し出ください。焼鳥は一本ずつ炭火で焼くため、少しお時間をいただきます。</p></div></div>
  <div class="bar"><button class="sec" data-a="hist">注文履歴</button><button class="sec" data-a="callm">呼び出し</button><button class="pri" data-a="cart" ${n?'':'disabled'}>${n?`カート ${n}点　${yen(total())}`:'カート'}</button></div>`;
@@ -858,7 +860,7 @@ const CNOTE={'日本酒':'当店の日本酒は、すべて東京農業大学（
 const aggO=new Set();
 const agg=L=>{const R=[];for(const l of L){const cx=l.st==='取消',k=[l.name,l.opt||'',l.price,cx].join('|');let r=R.find(x=>x.k===k);if(!r)R.push(r={k,name:l.name,opt:l.opt,price:l.price,item:l.item,id:l.id,cx,qty:0,L:[]});r.qty+=l.qty;r.L.push(l)}return R};
 const stq=(r,f)=>{const c={};for(const l of r.L){const s=f(l);if(s)c[s]=(c[s]||0)+l.qty}const k=Object.keys(c);return k.length<2?k.join(''):k.map(s=>s+c[s]).join('・')};
-const histV=()=>{const L=C.d.lines.filter(l=>l.st!=='取消');return `<div class="top"><h2 class="min">注文履歴</h2>${X}</div>${agg(L).map(l=>{const m=man(l.item);return `<div class="ln"><span>${E(l.name)} ×${l.qty}<small>${E([l.opt,stq(l,x=>x.st==='提供済'?'お届け済み':'準備中')].filter(Boolean).join('・'))}</small></span><b>${yen(l.price*l.qty)}</b>${m?.ok?`<button class="sec" data-a="again" data-id="${E(l.id)}">追加</button>`:''}</div>`}).join('')||'<p>まだご注文はありません。</p>'}
+const histV=()=>{const L=C.d.lines.filter(l=>l.st!=='取消');return `<div class="top"><h2 class="min">注文履歴</h2>${X}</div>${agg(L).map(l=>{const m=man(l.item);return `<div class="ln"><span>${E(l.name)} ×${l.qty}<small>${E([l.opt,stq(l,x=>x.st==='提供済'?'お届け済み':'準備中')].filter(Boolean).join('・'))}</small></span><b>${yen(l.price*l.qty)}</b>${m?.ok?`<button class="sec" data-a="again" data-id="${E(l.id)}">${(l.L[0].place||'').includes('ドリンク')?'もう一杯':'もう一つ'}</button>`:''}</div>`}).join('')||'<p>まだご注文はありません。</p>'}
  ${L.length?`<div class="sum"><span>ただいまの合計（税込）</span><b>${yen(sum(L))}</b></div><p class="note">クーポンなどの割引は、お会計のときに反映されます。</p>${payV()}${err?`<p class="err" role="alert">${E(err)}</p>`:''}${C.d.calls.includes('お会計')?'':lineV()}`:''}`};
 const callV=()=>`<div class="top"><h2 class="min">スタッフを呼ぶ</h2>${X}</div><div class="pick">${['スタッフを呼ぶ','お水','おしぼり','取り皿・箸','お会計'].map(k=>{const on=C.d.calls.includes(k);return `<button data-a="call" data-k="${k}" aria-pressed="${on}" ${on||wait?'disabled':''} style="flex:1 1 40%;text-align:center;min-height:60px">${k}${on?'（お伝え済み）':''}</button>`}).join('')}</div>${err?`<p class="err" role="alert">${E(err)}</p>`:''}`;
 let rev='',revMsg='',ate=[];
@@ -898,8 +900,13 @@ const tell=v=>ask({...me,a:'ans',ses:C.d.ses,v}).catch(()=>{});
 const doneV=()=>`<div class="msg"><h2 class="min">ご注文を承りました</h2><p>お席でお待ちください。</p>${askV()||lineV()}<div class="act"><button class="sec" data-a="hist">注文履歴</button><button class="pri" data-a="x">メニューに戻る</button></div></div>`;
 function put(m,opts,pr,q){const o=cart.find(c=>c.id===m.id&&c.opts.join()===opts.join());if(o)o.qty=Math.min(20,o.qty+q);else if(cart.length>=30)return C.toast('一度に送れるのは30種類までです');
  else cart.push({id:m.id,name:m.name,opts,price:pr,qty:q,alc:m.alc,grill:m.place.includes('焼き場')});oid=uid();err='';save();C.toast(m.name+' をカートに入れました')}
+/* おかわり：前に頼んだドリンクを、同じ選び方のまま1杯カートに入れる */
+const optsOf=(m,l)=>{const on=(l.opt||'').split('・'),g=parseOpts(m.opts);return g.map(x=>(x.c.find(c=>on.includes(c.n))||x.c[0]))};
+const okaw=()=>{if(!C.d||!C.d.ses)return [];const seen=new Set(),R=[];for(const l of C.d.lines.slice().sort((a,b)=>b.at-a.at)){if(l.st==='取消'||!(l.place||'').includes('ドリンク'))continue;const m=man(l.item);if(!m||!m.ok)continue;const o=optsOf(m,l),k=m.id+'|'+o.map(c=>c.n).join();if(seen.has(k))continue;seen.add(k);R.push({l,m,o});if(R.length>=4)break}return R};
+const okawV=()=>{const R=okaw();return R.length?`<div class="okaw"><b>おかわり</b><div>${R.map(({l,m,o})=>`<button data-a="one" data-id="${E(l.id)}">${E(m.name)}${o.length&&o[0].n!=='普通'?`<small>${E(o.map(c=>c.n).join('・'))}</small>`:''}<span>＋1杯</span></button>`).join('')}</div></div>`:''};
 C.on=async(a,d)=>{
  if(a==='kanpai'){try{while(await C.send({a:'kanpai',ses:C.d.ses})===null)await nap(150);C.toast('まとめてお出しします')}catch(e){C.toast(e.message)}DEMO&&F.load();return}
+ if(a==='one'){const r=okaw().find(x=>x.l.id===d.id);if(r){put(r.m,r.o.map(c=>c.n),r.m.price+r.o.reduce((s,c)=>s+(c.d||0),0),1);drawC()}return}
  if(a==='x'){C.hide();drawC()}
  else if(a==='reopen')reopen();
  else if(a==='rev'){C.show(revV)}
