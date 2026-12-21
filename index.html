@@ -57,6 +57,10 @@ h1,h2,h3,p{margin:0}
 .row>span{flex:1;font-weight:700;line-height:1.4}.row small{display:block;font-weight:500;font-size:13px;color:var(--sub)}
 .row b{white-space:nowrap}.plus{flex:none;width:34px;height:34px;border-radius:50%;background:var(--ink);color:#fff;font-size:22px;line-height:32px;text-align:center;font-weight:400}
 .okaw{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}.okaw>b{flex:none;font-size:13px;color:var(--sub)}.okaw>div{display:flex;gap:6px}.okaw button{flex:none;display:flex;flex-direction:column;align-items:flex-start;border:1.5px solid var(--red);border-radius:4px;padding:5px 10px;background:#fff;font-weight:700;font-size:14px;line-height:1.3;min-height:44px;text-align:left}.okaw button small{font-weight:500;font-size:11px;color:var(--sub)}.okaw button span{font-size:12px;color:var(--red)}
+.idle{display:inline-block;background:var(--gold);color:var(--ink)!important;font-weight:700;border-radius:3px;padding:0 6px;margin-top:2px}
+.lo10{flex:none;background:var(--gold);color:var(--ink);padding:8px 16px;text-align:center}.lo10 b{display:block;font-size:17px}.lo10 small{font-size:13px}
+.pair{margin:10px 0}.pair>b{display:block;font-size:14px;color:var(--sub);margin-bottom:4px}.pair .hint{margin:4px 0}
+.tag.pop{background:#fff;color:var(--red);border:1px solid var(--red);line-height:1.35}
 .tag.mei{font-size:16px;padding:2px 9px;letter-spacing:.08em}.cats button[data-c="名物"]{font-size:18px;color:var(--red)}
 .tag{display:inline-block;background:var(--red);color:#fff;font-size:13px;font-weight:700;padding:0 6px;border-radius:3px;margin-right:6px;line-height:1.5}
 .out{opacity:.5}.foot{padding:20px 16px 0;font-size:13px;color:var(--sub)}
@@ -703,6 +707,13 @@ function core(S, now, q) {
     out.shop = S.shop();
     out.tables = S.tables(); out.lines = live(); out.calls = S.calls();
   } else {
+    // よく出ています：この2週間でよく出た料理3品・ドリンク3品に印をつける（コース・飲み放題専用は数えない）
+    (function () {
+      var cnt = {}, since = now - 14 * 864e5;
+      S.lines().forEach(function (l) { if (l.st === '取消' || !l.item || l.at < since || /^[cn]/.test(l.item)) return; cnt[l.item] = (cnt[l.item] || 0) + (l.qty || 0); });
+      var top = function (dr) { return out.menu.filter(function (m) { return cnt[m.id] && m.st !== '非表示' && ((m.place || '').indexOf('ドリンク') >= 0) === dr; }).sort(function (a, b) { return cnt[b.id] - cnt[a.id]; }).slice(0, 3); };
+      top(false).concat(top(true)).forEach(function (m) { if (cnt[m.id] >= 5) m.pop = 1; });
+    })();
     out.menu = out.menu.filter(function (m) { return m.st !== '非表示' && (m.ok || m.held || m.st === '売切'); });
     if (old) { T = { no: T.no, ses: '', ppl: 0, visit: '', src: '', grp: '' }; }
     var all = out.menu.filter(function (m) { return m.st !== '非表示' && (m.ok || m.held || m.st === '売切'); });
@@ -806,6 +817,8 @@ const REAL=DEMO&&API?SK.get():'';
 let me=DEMO?{t:'C1',k:'d'}:{t:H.get('t'),k:H.get('k')},cart=[],cartKey='',oid=uid(),pick=null,err='',adult=false,wait=false,noAsk=false,said={};
 const reopen=()=>{keep.set('napo-ses',null);C.again=true;location.reload()};
 const C=App('cust',()=>me,DEMO?1500:15000,()=>drawC());
+/* ラストオーダー10分前・LO・終了の切り替わりで、メニューを描き直す（カートなどを開いているときは待つ） */
+let loS='';setInterval(()=>{const n=C.d&&C.d.nomi;if(!n)return;const t=C.now(),s=[n.open&&n.lo-t<=10*6e4,t<n.lo,t<n.end].join();if(s!==loS){const first=!loS;loS=s;if(!first&&!C.modal&&!document.hidden)drawC()}},15000);
 const total=()=>cart.reduce((n,c)=>n+c.price*c.qty,0);
 const save=()=>keep.set('napo-cart',{key:cartKey,cart,oid,at:Date.now()});
 const man=m=>C.d.menu.find(x=>x.id===m);
@@ -824,7 +837,7 @@ function drawC(){
  const pos=$('.body',r)?.scrollTop||0,isMei=m=>/名物/.test(m.tag||''),cats=csort(new Set([...(d.menu.some(isMei)?['名物']:[]),...d.menu.map(m=>m.cat)])),sold='<span class="tag" style="background:var(--ink)">売り切れ</span>';
  const tag=m=>m.lo?'<span class="tag" style="background:var(--ink)">LO終了</span>':m.full?'<span class="tag" style="background:var(--ink)">提供終了</span>':m.nf?'<span class="tag" style="background:#067A38">飲み放題</span>':m.st==='売切'?sold:m.held?'<span class="tag" style="background:var(--ink)">受付休止中</span>':m.tag?`<span class="tag${/名物/.test(m.tag)?' mei':''}">${E(m.tag)}</span>`:'';
  const at=m=>`data-a="item" data-id="${E(m.id)}" ${m.ok?'':'disabled'}`;
- const row=m=>`<button class="row ${m.ok?'':'out'}" ${at(m)}>${pic(m)?`<img src="${E(pic(m))}" alt="">`:''}<span>${tag(m)}${E(m.name)}${m.desc?`<small>${E(m.desc)}</small>`:''}</span><b>${m.nf?'0円':yen(m.price)}</b><i class="plus" aria-hidden="true" style="font-style:normal">＋</i></button>`;
+ const row=m=>`<button class="row ${m.ok?'':'out'}" ${at(m)}>${pic(m)?`<img src="${E(pic(m))}" alt="">`:''}<span>${tag(m)}${m.pop&&m.ok&&!m.nf?'<span class="tag pop">よく出ています</span>':''}${E(m.name)}${m.desc?`<small>${E(m.desc)}</small>`:''}</span><b>${m.nf?'0円':yen(m.price)}</b><i class="plus" aria-hidden="true" style="font-style:normal">＋</i></button>`;
  const card=m=>`<button class="card ${m.ok?'':'out'}" ${at(m)}><img src="${E(pic(m))}" alt=""><span><i style="font-style:normal">${tag(m)}${E(m.name)}${m.desc?`<small>${E(m.desc)}</small>`:''}</i><b>${m.nf?'0円':yen(m.price)}</b></span></button>`;
  const sec=(c,i)=>{const a=d.menu.filter(m=>c==='名物'?isMei(m)||m.cat==='名物':m.cat===c);if(i||c!=='名物')return `<section data-c="${E(c)}"><h2 class="min">${E(c.replace(/^飲み放題 /,''))}</h2>${CNOTE[c]?`<p class="cnote">${E(CNOTE[c])}</p>`:''}${a.map(row).join('')}</section>`;
   const p=a.filter(pic),h=p.shift(),o=a.filter(m=>!pic(m));
@@ -833,6 +846,7 @@ function drawC(){
  r.innerHTML=`<header><h1 class="min">やき鳥 ナポレオン</h1><b>${N(d.t)}卓</b></header>${C.off?'<div class="off">電波が弱いようです。つなぎ直しています</div>':''}
  ${!d.ses&&!d.can?'<div class="off">スマホ注文の時間外です。スタッフにお声がけください</div>':d.hold==='すべて'?'<div class="off">ただいまスマホ注文を止めています。ご注文はスタッフへどうぞ</div>':d.hold?'<div class="off">焼き台が混み合い、焼き物の受付を止めています</div>':''}
  ${d.nomi&&d.nomi.kw?`<div class="kp"><b>乾杯のドリンクを集めています${d.nomi.kn?`（${d.nomi.kw}/${d.nomi.kn}杯）`:`（${d.nomi.kw}杯）`}</b><small>みなさんの分がそろったら、まとめてお出しします。</small><button data-a="kanpai">これで全員分そろったので出してください</button></div>`:''}
+ ${d.nomi&&d.nomi.open&&d.nomi.lo-C.now()<=10*6e4?`<div class="lo10" role="status"><b>まもなくラストオーダーです</b><small>${hm(d.nomi.lo)}で飲み放題のご注文を締め切ります。最後の一杯はお早めにどうぞ</small></div>`:''}
  ${d.nomi?`<div class="nomi">${E(nomiT(d.nomi.end,C.now()))}${d.nomi.tables&&d.nomi.tables.length>1?`<small>${E(d.nomi.tables.map(N).join('・'))}の宴会（${d.nomi.ppl}名）</small>`:''}${d.nomi.party?'<small>お料理はコースで順にお出しします。追加はスタッフへどうぞ</small>':''}</div>`:''}
  ${okawV()}
  <nav class="cats">${cats.map((c,i)=>`<button data-a="cat" data-c="${E(c)}" aria-current="${!i}">${E(c.replace(/^飲み放題 /,''))}</button>`).join('')}</nav>
@@ -846,8 +860,9 @@ const price=p=>p.m.nf&&!p.g.some((g,i)=>g.c[p.o[i]].d>0)?0:p.g.reduce((n,g,i)=>n
 const itemV=()=>{const p=pick;return `<div class="top"><h2 class="min">${E(p.m.name)}</h2>${X}</div>${pic(p.m)?`<img src="${E(pic(p.m))}" alt="">`:''}${p.m.desc?`<p>${E(p.m.desc)}</p>`:''}${p.m.nf?'<p class="note">飲み放題なので0円です。追加料金のあるサイズは選べません。</p>':''}
  ${p.g.map((g,i)=>`<p class="grp">${E(g.n)}</p><div class="pick">${g.c.map((c,j)=>`<button data-a="opt" data-i="${i}" data-j="${j}" aria-pressed="${p.o[i]===j}" ${p.m.nf&&c.d>0?'disabled':''}>${E(c.n)}${c.d?`（${c.d>0?'＋':'−'}${Math.abs(c.d)}円）`:''}</button>`).join('')}</div>`).join('')}
  <div class="act"><div class="qty"><button data-a="pq" data-n="-1" aria-label="減らす">−</button><b>${p.q}</b><button data-a="pq" data-n="1" aria-label="増やす">＋</button></div><button class="pri" data-a="add">カートに入れる <span style="white-space:nowrap">${yen(price(p)*p.q)}</span></button></div>`};
-const cartV=()=>{const alc=cart.some(c=>c.alc),quick=C.d.menu.find(m=>m.ok&&m.tag==='すぐ出ます'&&m.id!==undefined),had=[...cart.map(c=>c.id),...C.d.lines.map(l=>l.item)],sug=cart.some(c=>c.grill)&&quick&&!C.d.menu.some(m=>m.tag==='すぐ出ます'&&had.includes(m.id));
+const cartV=()=>{const alc=cart.some(c=>c.alc),quick=C.d.menu.find(m=>m.ok&&m.tag==='すぐ出ます'&&m.id!==undefined),had=[...cart.map(c=>c.id),...C.d.lines.map(l=>l.item)],sug=cart.some(c=>c.grill)&&quick&&!C.d.menu.some(m=>m.tag==='すぐ出ます'&&had.includes(m.id));const food=c=>{const m=man(c.id||c.item);return m&&!/ドリンク/.test(m.place||'')},pair=!sug&&!(C.d.nomi&&C.d.nomi.party)&&cart.some(c=>!food(c))&&!cart.some(food)&&!C.d.lines.some(l=>l.st!=='取消'&&food({id:l.item}))?C.d.menu.filter(m=>m.ok&&/名物/.test(m.tag||'')&&!had.includes(m.id)).slice(0,2):[];
  return `<div class="top"><h2 class="min">カート</h2>${X}</div>${cart.map((c,i)=>`<div class="ln"><span>${E(c.name)}<small>${E([...c.opts,yen(c.price)].join('・'))}</small></span><div class="qty"><button data-a="cq" data-i="${i}" data-n="-1" aria-label="${E(c.name)}を減らす">−</button><b>${c.qty}</b><button data-a="cq" data-i="${i}" data-n="1" aria-label="${E(c.name)}を増やす">＋</button></div></div>`).join('')||'<p>まだ何も入っていません。</p>'}
+ ${pair.length?`<div class="pair"><b>一緒にいかがですか</b>${pair.map(m=>`<div class="hint"><span>${E(m.name)}　${yen(m.price)}</span><button class="sec" data-a="item" data-id="${E(m.id)}">追加</button></div>`).join('')}</div>`:''}
  ${sug?`<div class="hint"><span>焼き上がりまでの一品に「${E(quick.name)}」${yen(quick.price)}</span><button class="sec" data-a="item" data-id="${E(quick.id)}">追加</button></div>`:''}
  ${cart.length?`<div class="sum"><span>今回の注文</span><b>${yen(total())}</b></div>${alc?`<label class="ck"><input type="checkbox" id="adult" ${adult?'checked':''}><span>お酒を飲む人は全員20歳以上で、車や自転車を運転しません</span></label>`:''}
  ${err?`<p class="err" role="alert">${E(err)}</p>`:''}<div class="act"><button class="pri" data-a="order" ${wait?'disabled':''}>${wait?'送っています…':'この内容で注文する'}</button></div>`:''}`};
@@ -977,7 +992,10 @@ const ordV=()=>{const n=p=>open().filter(l=>at(l,p)).length,sec=p=>{const c=card
  ${/焼き場|ドリンク/.test(place)&&n(place)?`<div class="tot">${totals(open().filter(l=>at(l,place)))}</div>`:''}
  ${place==='すべて'?`<div class="two">${sec('料理')}${sec('ドリンク')}</div>`:sec(place)}
  <p class="note" style="color:#C9C0B2;padding:0 14px 20px">出した品をタップすると消えます。15分を過ぎると赤くなります。音は、選んでいる持ち場の注文と呼び出しで鳴ります。</p>`};
-const tblV=()=>`<div class="tbs">${F.d.tables.map(t=>{const L=F.d.lines.filter(l=>l.ses===t.ses&&t.ses);return `<button class="tb ${t.ses?'on':''}" data-a="tb" data-t="${E(t.no)}"><strong>${N(t.no)}</strong>${t.ses?`<small>${t.ppl?t.ppl+'名':'人数未入力'}・${mins(t.at)}分</small>${t.party?'<small class="nm">宴会</small>':''}${t.nomi?`<small class="nm">${E(nomiT(t.nomi,F.now()).replace('飲み放題　','飲放 ').replace(/（.*）/,''))}</small>`:''}<b>${yen(sum(L))}</b>`:'<small>空席</small>'}</button>`}).join('')}</div>`;
+/* しばらく注文がない卓：最後の注文（なければ着席）から20分 */
+const idleM=(t,lines,nowF)=>{if(!t.ses)return 0;const L=lines.filter(l=>l.ses===t.ses&&l.st!=='取消');const last=Math.max(t.at||0,...L.map(l=>l.at));if(t.nomi&&nowF()>=t.nomi-30*6e4)return 0;return Math.floor((nowF()-last)/6e4)};
+const idleTag=m=>m>=20?`<small class="idle">注文なし${m}分</small>`:'';
+const tblV=()=>`<div class="tbs">${F.d.tables.map(t=>{const L=F.d.lines.filter(l=>l.ses===t.ses&&t.ses);return `<button class="tb ${t.ses?'on':''}" data-a="tb" data-t="${E(t.no)}"><strong>${N(t.no)}</strong>${t.ses?`<small>${t.ppl?t.ppl+'名':'人数未入力'}・${mins(t.at)}分</small>${idleTag(idleM(t,F.d.lines,F.now))}${t.party?'<small class="nm">宴会</small>':''}${t.nomi?`<small class="nm">${E(nomiT(t.nomi,F.now()).replace('飲み放題　','飲放 ').replace(/（.*）/,''))}</small>`:''}<b>${yen(sum(L))}</b>`:'<small>空席</small>'}</button>`}).join('')}</div>`;
 const stkV=()=>csort(new Set(F.d.menu.map(m=>m.cat))).map(c=>`<h3 class="min">${E(c)}</h3>${F.d.menu.filter(m=>m.cat===c).map(m=>`<div class="st"><span>${E(m.name)}<small>${yen(m.price)}${m.hours?'・'+E(m.hours):''}</small></span><div class="seg">${(m.cat==='コース'?['店のみ','非表示']:['販売中','売切','非表示']).map(s=>`<button data-a="stock" data-id="${E(m.id)}" data-s="${s}" class="${s==='売切'?'r':''}" aria-pressed="${m.st===s}">${s}</button>`).join('')}</div></div>`).join('')}`).join('');
 const base=location.href.split('#')[0],link=t=>`${base}#t=${encodeURIComponent(t.no)}&k=${encodeURIComponent(t.key)}`;
 const qrV=()=>{if(DEMO)return '<div class="msg"><h2 class="min">卓ごとのQRコード</h2><p>QRコードの印刷は、本番用の画面でできます。</p></div>';
@@ -1146,7 +1164,7 @@ const Y=App('handy',()=>({handy:DEMO?'demo':HK}),DEMO?1500:5000,()=>drawY());
 let hn=null,hc='',hp=null,hd=keep.get('napo-hcart')||{},hs=null,herr='',hg=new Set;
 const hmin=t=>Math.max(0,Math.floor((Y.now()-t)/6e4)),hcart=()=>hd[hn]||(hd[hn]={cart:[],oid:uid(),ppl:0}),hsave=()=>keep.set('napo-hcart',hd),hsum=c=>c.reduce((n,x)=>n+x.price*x.qty,0),hT=()=>Y.d.tables.find(t=>t.no===hn);
 const hput=(m,o)=>{const g=parseOpts(m.opts),k=hcart(),opts=g.map((x,i)=>x.c[o[i]].n),x=k.cart.find(c=>c.id===m.id&&c.opts.join()===opts.join());if(x)x.qty=Math.min(99,x.qty+1);else k.cart.push({id:m.id,name:m.name,opts,price:hfree(m)&&!g.some((x,i)=>x.c[o[i]].d>0)?0:g.reduce((n,x,i)=>n+x.c[o[i]].d,m.price),qty:1});k.oid=uid();hsave();drawY()};
-const hhome=()=>`<div class="hgrid">${Y.d.tables.map(t=>{const L=Y.d.lines.filter(l=>l.ses===t.ses&&l.st!=='取消'),w=L.filter(l=>l.st==='受付').length,k=hd[t.no]?.cart.length;return `<button data-a="t" data-t="${E(t.no)}" class="${t.ses?'on':''}"><b>${N(t.no)}</b><small>${t.ses?`${t.ppl?t.ppl+'名・':''}${hmin(t.at)}分`:'空席'}</small>${t.party?'<small class="nm">宴会</small>':''}${t.nomi?`<small class="nm">${E(nomiT(t.nomi,Y.now()).replace('飲み放題　','飲放 ').replace(/（.*）/,''))}</small>`:''}<small>${k?'<em>未送信あり</em>':t.ses?(w?`未提供 ${w}`:L.length?'提供ずみ':'注文なし'):''}</small></button>`}).join('')}</div>`;
+const hhome=()=>`<div class="hgrid">${Y.d.tables.map(t=>{const L=Y.d.lines.filter(l=>l.ses===t.ses&&l.st!=='取消'),w=L.filter(l=>l.st==='受付').length,k=hd[t.no]?.cart.length;return `<button data-a="t" data-t="${E(t.no)}" class="${t.ses?'on':''}"><b>${N(t.no)}</b><small>${t.ses?`${t.ppl?t.ppl+'名・':''}${hmin(t.at)}分`:'空席'}</small>${idleTag(idleM(t,Y.d.lines,Y.now))}${t.party?'<small class="nm">宴会</small>':''}${t.nomi?`<small class="nm">${E(nomiT(t.nomi,Y.now()).replace('飲み放題　','飲放 ').replace(/（.*）/,''))}</small>`:''}<small>${k?'<em>未送信あり</em>':t.ses?(w?`未提供 ${w}`:L.length?'提供ずみ':'注文なし'):''}</small></button>`}).join('')}</div>`;
 const hfree=m=>{const t=hT();return m.nomi&&t.nomi&&Y.now()<NL(t.nomi)};
 const horder=()=>{const t=hT(),k=hcart(),M=Y.d.menu.filter(m=>m.st!=='非表示'&&m.id!=='c09'),cats=csort(new Set(M.map(m=>m.cat))),c=cats.includes(hc)?hc:cats[0];
  const kw=Y.d.lines.filter(l=>l.ses===t.ses&&l.st==='乾杯待ち').reduce((n,l)=>n+l.qty,0);
