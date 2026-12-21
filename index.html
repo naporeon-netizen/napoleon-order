@@ -764,8 +764,8 @@ function App(id,auth,every,draw){
   catch(e){if(n!==A.seq)return;if(e.user)A.fatal=e.message;A.off=true;draw()}finally{A.loading=false}};
  A.send=async q=>{if(A.busy)return null;A.busy=true;A.seq++;root.classList.add('sending');try{A.take(await ask({...auth(),...q}));return true}finally{A.busy=false;A.seq++;root.classList.remove('sending')}};
  A.now=()=>Date.now()+(A.skew||0);
- /* 「元に戻す」は2分間出しておく。新しい通知が来ても消さず、3件まで重ねる。画面を描き直しても付け直す */
- const UNDO_MS=120000;A.undos=[];
+ /* 「元に戻す」は1分間出しておく。新しい通知が来ても消さず、3件まで重ねる。画面を描き直しても付け直す */
+ const UNDO_MS=60000;A.undos=[];
  A.toast=(t,label,fn)=>{if(!label){$('.toast.plain',root)?.remove();const e=document.createElement('div');e.className='toast plain';e.setAttribute('role','status');e.innerHTML=`<span>${E(t)}</span>`;root.append(e);setTimeout(()=>e.remove(),2600);return}
   A.undos.unshift({t,label,fn,end:Date.now()+UNDO_MS});A.undos=A.undos.slice(0,3);A.drawU()};
  A.drawU=()=>{const now=Date.now();A.undos=A.undos.filter(u=>u.end>now);let b=$('.utoasts',root);if(!A.undos.length){b?.remove();return}
