@@ -125,6 +125,8 @@ details.agg>summary{list-style:none;cursor:pointer}details.agg>summary::-webkit-
 .ck{display:flex;gap:10px;align-items:flex-start;padding:12px 0 0;font-size:15px}.ck input{width:24px;height:24px;flex:none;accent-color:var(--red);margin:0}
 .err{color:var(--red);font-weight:700;margin-top:12px}.note{font-size:14px;color:var(--sub);margin-top:10px}
 .toast{position:absolute;left:12px;right:12px;bottom:84px;z-index:9;background:var(--ink);color:#fff;border-radius:4px;padding:6px 16px;display:flex;align-items:center;gap:12px;min-height:48px;max-width:560px;margin:auto;border:1px solid #6b6058}
+#outq{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#C2410C;color:#fff;font-weight:700;text-align:center;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));pointer-events:none;font-size:16px}
+#netb[aria-pressed=true]{background:#C2410C!important;color:#fff!important}
 .utoasts{position:absolute;left:12px;right:12px;bottom:84px;z-index:9;display:flex;flex-direction:column;gap:6px;max-width:560px;margin:auto}.utoasts .toast{position:static;margin:0;max-width:none}.toast.plain{z-index:10}
 .toast span{flex:1}.toast button{color:var(--gold);font-weight:700}
 .msg{margin:auto;text-align:center;padding:40px 24px;max-width:420px}.msg h2{font-size:25px;margin-bottom:10px}
@@ -163,7 +165,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px s
 @media print{html,body{height:auto;overflow:visible;display:block;background:#fff}#staff>nav,.tools,.calls,.off,.toast,.utoasts{display:none!important}.app,.body,#apps{display:block;overflow:visible;background:#fff}.qrs{grid-template-columns:repeat(3,1fr)}.qr{border:1px solid #999}}
 </style></head>
 <body>
-<div id="demo"><button id="real" data-d="real" hidden></button><p>練習用：注文しても、お店には届きません</p><button data-v="cust" aria-pressed="true">お客さま</button><button data-v="staff" aria-pressed="false">お店</button><button data-d="add">注文を追加</button><button data-d="reset">最初に戻す</button><button id="toreal" data-d="real" hidden>本番へ</button></div>
+<div id="demo"><button id="real" data-d="real" hidden></button><p>練習用：注文しても、お店には届きません</p><button data-v="cust" aria-pressed="true">お客さま</button><button data-v="staff" aria-pressed="false">お店</button><button data-d="add">注文を追加</button><button data-d="net" id="netb">電波を切る</button><button data-d="reset">最初に戻す</button><button id="toreal" data-d="real" hidden>本番へ</button></div>
 <div id="apps"><main class="app" id="cust"></main><main class="app" id="staff" hidden></main><main class="app" id="handy" hidden></main></div>
 <script>
 // ▼▼▼ Apps Scriptで出てきた …/exec のURLを " " の間に貼る（空のままだと見本として動きます）
@@ -317,6 +319,7 @@ var NOMIMENU = [];
   add('焼酎', ['芋焼酎', '麦焼酎'], '', W);
   add('梅酒', ['黒梅酒'], '', W);
   add('ソフトドリンク', ['ジンジャーエール', 'コーラ', 'オレンジジュース', 'グレープフルーツジュース', 'カルピスソーダ', 'カルピスウォーター', 'ウーロン茶', '緑茶'], '', '', 0);
+  add('お冷や', ['お冷や'], '', '', 0);
 })();
 var NOMI_MIN = 120, NOMI_PARTY_MIN = 120, NOMI_LO = 30;   // 宴会コースも飲み放題単品も2時間（3時間にしたいときはここを180に）
 //   // 飲み放題は2時間、ラストオーダーは90分後（終わりの30分前）
@@ -368,7 +371,7 @@ function stats(bills, lines, now, days) {
     lines.forEach(function (l) { if (f(on[l.ses])) { var r = m[l.name] = m[l.name] || { k: l.name, n: 0, sum: 0 }; r.n += l.qty; r.sum += l.price * l.qty; } });
     return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.n - a.n; }).slice(0, n);
   }
-  var T = { n: bills.length, ppl: 0, pn: 0, sum: 0, sp: 0, gn: 0, stay: 0, sn: 0, line: 0, rev: 0, used: 0, more: 0 }, ord = {}, sv = {}, hrs = [], i;
+  var T = { n: bills.length, ppl: 0, pn: 0, sum: 0, sp: 0, gn: 0, stay: 0, sn: 0, line: 0, rev: 0, used: 0, more: 0 }, ord = {}, sv = {}, svh = {}, svs = {}, hrs = [], i;
   bills.forEach(function (b) {
     T.ppl += b.ppl; T.pn += b.ppl ? 1 : 0; if (b.gross && b.ppl) { T.sum += b.gross; T.sp += b.ppl; T.gn++; }
     if (b.from && b.at > b.from) { T.stay += (b.at - b.from) / 6e4; T.sn++; }
@@ -377,6 +380,12 @@ function stats(bills, lines, now, days) {
   lines.forEach(function (l) {
     if (l.by !== '店') (ord[l.ses] = ord[l.ses] || {})[l.oid] = 1;
     if (l.st === '提供済' && l.done > l.at) { var r = sv[l.place] = sv[l.place] || { k: l.place, n: 0, min: 0 }; r.n++; r.min += (l.done - l.at) / 6e4; }
+    // 提供時間の分析：曜日×時間帯×持ち場ごと（90分を超えるものは押し忘れとして除く）
+    if (l.st === '提供済' && l.done > l.at && l.place && l.done - l.at <= 90 * 6e4) {
+      var J = new Date(l.at + 9 * 3600e3), hh = J.getUTCHours(), dw = '日月火水木金土'.charAt(new Date(bizDay(l.at) * 864e5).getUTCDay()) + '曜';
+      var hk = l.place + '|' + hh, x = svh[hk] = svh[hk] || { p: l.place, h: hh, n: 0, min: 0 }; x.n += l.qty; x.min += (l.done - l.at) / 6e4 * l.qty;
+      var sk = dw + '|' + hh + '|' + l.place, y = svs[sk] = svs[sk] || { d: dw, h: hh, p: l.place, n: 0, min: 0 }; y.n += l.qty; y.min += (l.done - l.at) / 6e4 * l.qty;
+    }
   });
   Object.keys(ord).forEach(function (s) { T.used++; if (Object.keys(ord[s]).length > 1) T.more++; });
   for (i = 0; i < 24; i++) hrs.push((i + 5) % 24 + '時台');
@@ -386,7 +395,10 @@ function stats(bills, lines, now, days) {
     dow: tally(function (b) { return '日月火水木金土'.charAt(new Date((bizDay(b.from || b.at)) * 864e5).getUTCDay()) + '曜'; }, ['月曜', '火曜', '水曜', '木曜', '金曜', '土曜', '日曜']),
     hour: tally(function (b) { return jst(b).getUTCHours() + '時台'; }, hrs),
     items: top(function () { return true; }, 10), first: top(function (b) { return b.visit === 'はじめて'; }, 5), again: top(function (b) { return b.visit && b.visit !== 'はじめて'; }, 5),
-    serve: Object.keys(sv).map(function (k) { return { k: k, n: sv[k].n, min: Math.round(sv[k].min / sv[k].n) }; }) };
+    serve: Object.keys(sv).map(function (k) { return { k: k, n: sv[k].n, min: Math.round(sv[k].min / sv[k].n) }; }),
+    serveH: Object.keys(svh).map(function (k) { var x = svh[k]; return { p: x.p, h: x.h, n: x.n, min: Math.round(x.min / x.n * 10) / 10 }; }),
+    slow: Object.keys(svs).map(function (k) { var y = svs[k]; return { d: y.d, h: y.h, p: y.p, n: y.n, min: Math.round(y.min / y.n * 10) / 10 }; })
+      .filter(function (y) { return y.n >= 3; }).sort(function (a, b) { return b.min - a.min; }).slice(0, 8) };
 }
 // ---- レジ ----
 var PAYS = { '現金': 'cash', 'カード': 'card', 'QR・電子マネー': 'qr', 'その他': 'etc' };
@@ -787,7 +799,7 @@ function practice(reset){
  core(demoS,n,{t:t.no,k:'d',a:'order',ses:t.ses,oid:uid(),items:L.map(([s,q,...o])=>{const m=by(s);return{id:m.id,qty:q,opts:parseOpts(m.opts).map((g,i)=>o[i]||g.c[0].n)}})});return t.no
 }
 async function ask(q){
- if(DEMO){await 0;return JSON.parse(JSON.stringify(core(demoS,Date.now(),q)))}
+ if(DEMO){await 0;if(SIMOFF)throw new Error('通信できませんでした。電波を確認して、もう一度お試しください');return JSON.parse(JSON.stringify(core(demoS,Date.now(),q)))}
  return remote(q)}
 async function remote(q){
  const c=new AbortController(),h=setTimeout(()=>c.abort(),25000);
@@ -796,17 +808,33 @@ async function remote(q){
  catch(e){if(e.user)throw e;throw new Error('通信できませんでした。電波を確認して、もう一度お試しください')}
  finally{clearTimeout(h)}
 }
+/* 電波が切れたときの送信待ち（お店の端末だけ）。注文・提供済み・呼び出し対応をこの端末にため、つながったら順に送る。会計はためない */
+let SIMOFF=false,flushing=false;
+const OUTK='napo-outbox',OUT={get(){return keep.get(OUTK)||[]},set(v){keep.set(OUTK,v);outBar()}};
+const canQ=q=>!!(q.staff||q.handy)&&((q.a==='order'&&/^O/.test(q.oid||''))||q.a==='mark'||q.a==='calldone');
+function outBar(){let b=document.getElementById('outq');const L=OUT.get(),n=L.length;if(!n){b&&b.remove();return}
+ if(!b){b=document.createElement('div');b.id='outq';b.setAttribute('role','status');document.body.append(b)}
+ const o=L.filter(q=>q.a==='order').length;b.textContent=`未送信 ${n}件${o?`（注文${o}件）`:''}　電波が戻ったら自動で送ります`}
+function outNote(t){for(const g of[()=>F,()=>Y])try{const A=g();if(!A.root.hidden)A.toast(t)}catch{}}
+async function flush(){if(flushing||!OUT.get().length)return;flushing=true;let sent=0;const bad=[];
+ try{for(;;){const L=OUT.get();if(!L.length)break;const q=L[0];try{await ask(q);sent++}catch(e){if(!e.user)break;bad.push(q)}OUT.set(OUT.get().slice(1))}}
+ finally{flushing=false}
+ if(sent||bad.length)for(const g of[()=>F,()=>Y])try{const A=g();A.raw='';A.load()}catch{}
+ if(bad.length){const t=[...new Set(bad.filter(q=>q.a==='order').map(q=>N(q.t||'')))];outNote(t.length?`${t.join('・')}の注文が入りませんでした。卓を確認して、入れ直してください`:'送れなかった操作がありました。画面を確認してください')}
+ else if(sent)outNote(`ためていた${sent}件を送りました`)}
+addEventListener('online',()=>flush());setInterval(()=>flush(),5000);setTimeout(outBar,0);
 /* 画面の共通部品 */
 function App(id,auth,every,draw){
  const root=$('#'+id),A={root,d:null,raw:'',off:false,busy:false,modal:null,seq:0};
- A.take=d=>{for(const k of['day','bill'])if(d[k]){A[k]=d[k];delete d[k]}if(d.stats){A.stats=d.stats;delete d.stats}const {now,...r}=d,raw=JSON.stringify(r);A.skew=now-Date.now();A.off=false;const ch=raw!==A.raw;A.d=d;A.raw=raw;return ch};
+ A.take=d=>{for(const k of['day','bill'])if(d[k]){A[k]=d[k];delete d[k]}if(d.stats){A.stats=d.stats;delete d.stats}const {now,...r}=d,raw=JSON.stringify(r);A.skew=now-Date.now();A.off=false;if(d.lines)for(const x of OUT.get())if(x.a==='mark')for(const l of d.lines)if(x.ids.includes(l.id))l.st=x.st;const ch=raw!==A.raw;A.d=d;A.raw=raw;return ch};
  A.load=async()=>{if(A.busy||A.loading||A.hold?.()||document.hidden)return;A.loading=true;const n=A.seq;try{const d=await ask({...auth(),a:'view'});if(n!==A.seq)return;const w=A.off,c=A.take(d);A.fatal='';if(c||w)draw()}
-  catch(e){if(n!==A.seq)return;if(e.user)A.fatal=e.message;A.off=true;draw()}finally{A.loading=false}};
- A.send=async q=>{if(A.busy)return null;A.busy=true;A.seq++;root.classList.add('sending');try{A.take(await ask({...auth(),...q}));return true}finally{A.busy=false;A.seq++;root.classList.remove('sending')}};
+  catch(e){if(n!==A.seq)return;const w=A.off;if(e.user)A.fatal=e.message;A.off=true;if(!w||e.user)draw()}finally{A.loading=false}};
+ A.send=async q=>{if(A.busy)return null;A.busy=true;A.seq++;root.classList.add('sending');const full={...auth(),...q};try{A.take(await ask(full));return true}
+  catch(e){if(e.user||!canQ(full))throw e;OUT.set([...OUT.get(),full]);A.off=true;A.q=1;setTimeout(()=>{if(A.q){A.q=0;A.toast(QMSG)}},0);return true}finally{A.busy=false;A.seq++;root.classList.remove('sending')}};
  A.now=()=>Date.now()+(A.skew||0);
  /* 「元に戻す」は30秒間出しておく。新しい通知が来ても消さず、3件まで重ねる。画面を描き直しても付け直す */
  const UNDO_MS=30000;A.undos=[];
- A.toast=(t,label,fn)=>{if(!label){$('.toast.plain',root)?.remove();const e=document.createElement('div');e.className='toast plain';e.setAttribute('role','status');e.innerHTML=`<span>${E(t)}</span>`;root.append(e);setTimeout(()=>e.remove(),2600);return}
+ A.toast=(t,label,fn)=>{if(A.q){A.q=0;t=QMSG;label=''}if(!label){$('.toast.plain',root)?.remove();const e=document.createElement('div');e.className='toast plain';e.setAttribute('role','status');e.innerHTML=`<span>${E(t)}</span>`;root.append(e);setTimeout(()=>e.remove(),2600);return}
   A.undos.unshift({t,label,fn,end:Date.now()+UNDO_MS});A.undos=A.undos.slice(0,3);A.drawU()};
  A.drawU=()=>{const now=Date.now();A.undos=A.undos.filter(u=>u.end>now);let b=$('.utoasts',root);if(!A.undos.length){b?.remove();return}
   if(!b){b=document.createElement('div');b.className='utoasts';b.setAttribute('role','status')}if(b.parentNode!==root)root.append(b);
@@ -814,15 +842,16 @@ function App(id,auth,every,draw){
   b.querySelectorAll('button[data-u]').forEach(x=>x.onclick=()=>{const u=A.undos[+x.dataset.u];if(!u)return;A.undos=A.undos.filter(y=>y!==u);A.drawU();u.fn()})};
  setInterval(()=>{if(A.undos.length||$('.utoasts',root))A.drawU()},1000);
  new MutationObserver(()=>{if(A.undos.length&&!$('.utoasts',root))A.drawU()}).observe(root,{childList:true});
- A.sheet=()=>{let v=$('.veil',root);if(!A.modal){v?.remove();return}const f=document.activeElement,fi=v&&f&&v.contains(f)&&f.id;const top=v?$('.sheet',v).scrollTop:0,html=A.modal();
-  if(!v){v=document.createElement('div');v.className='veil';v.innerHTML='<section class="sheet" role="dialog" aria-modal="true"></section>';root.append(v)}
+ A.sheet=()=>{let v=$('.veil',root);if(!A.modal){v?.remove();A.sm=null;return}const same=A.sm===A.modal,f=document.activeElement,fi=v?(f&&v.contains(f)&&f.id):(same&&A.fi);const top=v?$('.sheet',v).scrollTop:same?(A.st||0):0,html=A.modal();
+  if(!same){A.st=0;A.fi=''}A.sm=A.modal;
+  if(!v){v=document.createElement('div');v.className='veil';v.innerHTML='<section class="sheet" role="dialog" aria-modal="true"></section>';root.append(v);const sh=$('.sheet',v);if(same)sh.style.animation='none';sh.addEventListener('scroll',()=>{A.st=sh.scrollTop},{passive:true});v.addEventListener('focusin',e=>{A.fi=e.target.id||''})}
   else $('.sheet',v).style.animation='none';$('.sheet',v).innerHTML=html;$('.sheet',v).scrollTop=top;if(fi){const x=$('#'+fi,v);if(x){x.focus({preventScroll:true});try{x.setSelectionRange(x.value.length,x.value.length)}catch{}}}};
  A.show=f=>{A.modal=f;$('.toast',root)?.remove();A.sheet()};A.hide=()=>A.show(null);
  root.addEventListener('click',e=>{if(e.target.classList.contains('veil'))return A.hide();const b=e.target.closest('[data-a]');if(b&&!b.disabled)A.on(b.dataset.a,b.dataset,b)});
  addEventListener('keydown',e=>{if(e.key==='Escape'&&A.modal)A.hide()});
  A.start=()=>{A.load();setInterval(()=>A.load(),every);document.addEventListener('visibilitychange',()=>A.load())};
  return A}
-const X='<button class="x" data-a="x" aria-label="閉じる">×</button>';
+const X='<button class="x" data-a="x" aria-label="閉じる">×</button>',QMSG='電波がないので、この端末にためました。戻ったら自動で送ります';
 /* ================= お客さま ================= */
 /* 本番⇔練習の切り替え。店用の鍵は、この端末の中だけに覚えておく */
 const SK={get(){try{return localStorage.getItem('napo-staff')||''}catch{return ''}},set(v){try{localStorage.setItem('napo-staff',v)}catch{}}};
@@ -990,7 +1019,11 @@ const anaV=()=>{const s=F.stats,tb=`<div class="tools">${[[1,'今日'],[7,'7日�
  const v=s.visit.filter(r=>r.k!=='未回答'),vn=v.reduce((n,r)=>n+r.n,0),vf=(v.find(r=>r.k==='はじめて')||{n:0}).n,g=r=>r.n+'組',c=r=>'客単価 '+per(r);
  const box=(h,L,n=c)=>L.length?`<section><h3 class="min">${h}</h3>${bars(L,g,n)}</section>`:'',it=(h,L)=>L.length?`<section><h3 class="min">${h}</h3>${bars(L,r=>r.n+'点')}</section>`:'';
  return tb+(DEMO?'<p class="cap">架空の数字による練習用の画面です</p>':'')+`<div class="kpi"><div><span>客単価（税込）</span><b>${per(t)}</b><small>総額を入れた${t.gn}組から</small></div><div><span>来店</span><b>${t.n}組 ${t.ppl}名</b><small>${t.pn?'1組 平均'+(t.ppl/t.pn).toFixed(1)+'名':'人数は未入力'}</small></div><div><span>2回目以上の割合</span><b>${pct(vn-vf,vn)}</b><small>回答した${vn}組から</small></div><div><span>平均の滞在</span><b>${t.sn?Math.round(t.stay/t.sn)+'分':'—'}</b><small>着席から会計まで</small></div><div><span>スマホで追加注文</span><b>${pct(t.more,t.used)}</b><small>2回以上注文した組</small></div><div><span>LINE登録ボタン</span><b>${pct(t.line,t.n)}</b><small>押した${t.line}組</small></div><div><span>口コミボタン</span><b>${pct(t.rev,t.n)}</b><small>押した${t.rev}組</small></div>${s.serve.map(r=>`<div><span>${E(r.k)}の提供時間</span><b>${r.min}分</b><small>${r.n}品の平均</small></div>`).join('')}</div>
- ${t.n<30?`<p class="cap">まだ${t.n}組なので、割合は目安として見てください</p>`:''}<div class="ana">${box('来店回数',s.visit)}${box('はじめての方のきっかけ',s.src.filter(r=>r.k!=='未回答'))}${box('どなたと',s.grp)}${box('1組の人数',s.size)}${box('曜日',s.dow)}${box('来店した時間',s.hour)}${it('スマホで出た品',s.items)}${it('はじめての方の注文',s.first)}${it('2回目以上の方の注文',s.again)}</div>`};
+ ${t.n<30?`<p class="cap">まだ${t.n}組なので、割合は目安として見てください</p>`:''}<div class="ana">${box('来店回数',s.visit)}${box('はじめての方のきっかけ',s.src.filter(r=>r.k!=='未回答'))}${box('どなたと',s.grp)}${box('1組の人数',s.size)}${box('曜日',s.dow)}${box('来店した時間',s.hour)}${srvV(s)}${it('スマホで出た品',s.items)}${it('はじめての方の注文',s.first)}${it('2回目以上の方の注文',s.again)}</div>`};
+/* 提供時間の分析：時間帯ごとの平均（持ち場別）と、遅くなりやすい曜日・時間帯 */
+const srvV=s=>{const H=s.serveH||[],W=s.slow||[];if(!H.length)return '';const P=['焼き場','厨房','ドリンク'].filter(p=>H.some(x=>x.p===p)),hs=[...new Set(H.map(x=>x.h))].sort((a,b)=>((a+19)%24)-((b+19)%24));
+ const cell=(p,h)=>{const x=H.find(y=>y.p===p&&y.h===h);return x?`<td style="text-align:right;padding:4px 8px;${x.min>=15?'background:#FBE3D6;font-weight:700':''}">${x.min}分<small style="color:var(--sub)"> ${x.n}品</small></td>`:'<td style="text-align:right;padding:4px 8px;color:var(--sub)">—</td>'};
+ return `<section><h3 class="min">時間帯ごとの提供時間（注文から提供まで）</h3><table style="border-collapse:collapse;width:100%;font-size:14px"><tr><th style="text-align:left;padding:4px 8px">注文した時間</th>${P.map(p=>`<th style="text-align:right;padding:4px 8px">${E(p)}</th>`).join('')}</tr>${hs.map(h=>`<tr style="border-top:1px solid var(--line)"><td style="padding:4px 8px">${h}時台</td>${P.map(p=>cell(p,h)).join('')}</tr>`).join('')}</table><p class="cap">15分以上は色をつけています。90分を超えたものは押し忘れとして除いています</p></section>`+(W.length?`<section><h3 class="min">提供が遅くなりやすい曜日・時間帯</h3>${W.map(y=>`<div class="ln"><span>${y.d} ${y.h}時台　${E(y.p)}<small>${y.n}品の平均</small></span><b>${y.min}分</b></div>`).join('')}</section>`:'')};
 const loadStats=async()=>{const n=days;try{while(await F.send({a:'stats',days:n})===null)await new Promise(r=>setTimeout(r,300));if(n===days)drawF()}catch(e){F.toast(e.message)}};
 const holdV=()=>`<div class="top"><h2 class="min">スマホ注文の受付</h2>${X}</div><div class="pick" style="flex-direction:column">${[['','受け付ける'],['焼き場','焼き物だけ止める'],['すべて','すべて止める']].map(([v,n])=>`<button data-a="hold" data-v="${v}" aria-pressed="${F.d.hold===v}">${n}</button>`).join('')}</div><p class="note">止めているあいだ、お客さんの画面に案内が出ます。ラストオーダー後は「すべて止める」にしてください。</p>`;
 const at=(l,p)=>p==='すべて'||(p==='料理'?/焼き場|厨房/.test(l.place):l.place.includes(p));
@@ -1241,7 +1274,7 @@ if(HM){for(const i of['cust','staff','demo'])$('#'+i).hidden=true;$('#handy').hi
 function view(v){for(const i of['cust','staff'])$('#'+i).hidden=i!==v;document.querySelectorAll('#demo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));if(v==='cust')spy()}
 drawC();drawF();drawY();
 if(HM){if(DEMO)document.body.classList.add('demo','hp');Y.start()}
-else if(DEMO){document.body.classList.add('demo');$('#demo').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.d==='real'){location.hash='staff='+REAL;return}if(b.dataset.v)return view(b.dataset.v);let no;try{no=practice(b.dataset.d==='reset')}catch(x){return F.toast(x.message)}if(b.dataset.d==='reset'){me={t:'C1',k:'d'};keep.set('napo-line',0);keep.set('napo-gate',0);cart=[];F.modal=null;F.sheet()}else{tab='注文';place='すべて';view('staff')}F.raw='';C.raw='';F.load();C.load();(innerWidth<1000&&!$('#cust').hidden?C:F).toast(no?N(no)+'から練習の注文が入りました':'最初に戻しました')};C.start();F.start();
+else if(DEMO){document.body.classList.add('demo');$('#demo').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.d==='real'){location.hash='staff='+REAL;return}if(b.dataset.v)return view(b.dataset.v);if(b.dataset.d==='net'){SIMOFF=!SIMOFF;b.setAttribute('aria-pressed',SIMOFF);b.textContent=SIMOFF?'電波を戻す':'電波を切る';(innerWidth<1000&&!$('#cust').hidden?C:F).toast(SIMOFF?'電波が切れた状態です。お店の画面で注文や提供済みを押してみてください':'電波が戻りました');if(!SIMOFF){flush();F.load();C.load()}return}let no;try{no=practice(b.dataset.d==='reset')}catch(x){return F.toast(x.message)}if(b.dataset.d==='reset'){me={t:'C1',k:'d'};OUT.set([]);keep.set('napo-line',0);keep.set('napo-gate',0);cart=[];F.modal=null;F.sheet()}else{tab='注文';place='すべて';view('staff')}F.raw='';C.raw='';F.load();C.load();(innerWidth<1000&&!$('#cust').hidden?C:F).toast(no?N(no)+'から練習の注文が入りました':'最初に戻しました')};C.start();F.start();
  if(REAL){$('#toreal').hidden=false;view('staff');let last=0;
   const watch=async()=>{if(document.hidden)return;try{const d=await remote({staff:REAL,a:'view'}),n=d.lines.filter(l=>l.st==='受付').length+d.calls.length,b=$('#real');b.hidden=!n;b.textContent=`本番に注文・呼び出しが${n}件 → 本番へ戻る`;if(n>last)ding();last=n}catch{}};
   watch();setInterval(watch,8000)}}
