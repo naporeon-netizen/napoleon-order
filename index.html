@@ -849,15 +849,17 @@ function App(id,auth,every,draw){
  A.send=async q=>{if(A.busy)return null;A.busy=true;A.seq++;root.classList.add('sending');const full={...auth(),...q};try{A.take(await ask(full));return true}
   catch(e){if(e.user||!canQ(full))throw e;OUT.set([...OUT.get(),full]);A.off=true;A.q=1;setTimeout(()=>{if(A.q){A.q=0;A.toast(QMSG)}},0);return true}finally{A.busy=false;A.seq++;root.classList.remove('sending')}};
  A.now=()=>Date.now()+(A.skew||0);
- /* 「元に戻す」は30秒間出しておく（飲み放題のドリンクだけは10秒）。新しい通知が来ても消さず、3件まで重ねる。画面を描き直しても付け直す */
- const UNDO_MS=30000;A.undos=[];
+ /* 「元に戻す」は10秒間出しておく。新しい通知が来ても消さず、3件まで重ねる。画面を描き直しても付け直す */
+ const UNDO_MS=10000;A.undos=[];
  A.toast=(t,label,fn,ms)=>{if(A.q){A.q=0;t=QMSG;label=''}if(!label){$('.toast.plain',root)?.remove();const e=document.createElement('div');e.className='toast plain';e.setAttribute('role','status');e.innerHTML=`<span>${E(t)}</span>`;root.append(e);setTimeout(()=>e.remove(),2600);return}
-  A.undos.unshift({t,label,fn,end:Date.now()+(ms||UNDO_MS)});A.undos=A.undos.slice(0,3);A.drawU()};
+  const u0={t,label,fn,end:Date.now()+(ms||UNDO_MS)};A.undos.unshift(u0);setTimeout(()=>A.drawU(),(ms||UNDO_MS)+50);A.undos=A.undos.slice(0,3);A.drawU()};
  A.drawU=()=>{const now=Date.now();A.undos=A.undos.filter(u=>u.end>now);let b=$('.utoasts',root);if(!A.undos.length){b?.remove();return}
   if(!b){b=document.createElement('div');b.className='utoasts';b.setAttribute('role','status')}if(b.parentNode!==root)root.append(b);
   b.innerHTML=A.undos.map((u,i)=>{const s=Math.ceil((u.end-now)/1000);return `<div class="toast"><span>${E(u.t)}</span><button data-u="${i}">${E(u.label)}<small style="font-weight:500;margin-left:4px">${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}</small></button></div>`}).join('');
   b.querySelectorAll('button[data-u]').forEach(x=>x.onclick=()=>{const u=A.undos[+x.dataset.u];if(!u)return;A.undos=A.undos.filter(y=>y!==u);A.drawU();u.fn()})};
  setInterval(()=>{if(A.undos.length||$('.utoasts',root))A.drawU()},1000);
+ /* 画面が暗くなったり別のアプリから戻ったりして時計が止まっても、戻った瞬間・さわった瞬間に期限切れを消す */
+ const kick=()=>{const n=Date.now();if(A.undos.some(u=>u.end<=n)||(!A.undos.length&&$('.utoasts',root)))A.drawU()};['visibilitychange','focus','pageshow','pointerdown','touchstart'].forEach(ev=>(ev==='visibilitychange'?document:window).addEventListener(ev,kick,{passive:true,capture:true}));
  new MutationObserver(()=>{if(A.undos.length&&!$('.utoasts',root))A.drawU()}).observe(root,{childList:true});
  A.sheet=()=>{let v=$('.veil',root);if(!A.modal){v?.remove();A.sm=null;return}const same=A.sm===A.modal,f=document.activeElement,fi=v?(f&&v.contains(f)&&f.id):(same&&A.fi);const top=v?$('.sheet',v).scrollTop:same?(A.st||0):0,html=A.modal();
   if(!same){A.st=0;A.fi=''}A.sm=A.modal;
@@ -1203,7 +1205,7 @@ F.on=async(a,d,b)=>{
  else if(a==='place'){place=d.p;keep.set('napo-place',place);drawF()}
  else if(a==='x'){sure='';F.hide()}
  else if(a==='snd'){try{snd=new (window.AudioContext||webkitAudioContext)();await snd.resume();ding()}catch{}try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}drawF()}
- else if(a==='done'){const ids=d.ids.split(' ');mark(ids,'提供済');const ls=(F.d.lines||[]).filter(l=>ids.includes(l.id)),nm=ls.map(l=>l.name),nomi=ls.length&&ls.every(l=>/飲み放題/.test(l.opt||''));F.toast((nm.length?nm[0]+(nm.length>1?` ほか${nm.length-1}件`:''):ids.length+'件')+' を提供済みにしました','元に戻す',()=>mark(ids,'受付'),nomi?10000:0)}
+ else if(a==='done'){const ids=d.ids.split(' ');mark(ids,'提供済');const ls=(F.d.lines||[]).filter(l=>ids.includes(l.id)),nm=ls.map(l=>l.name),nomi=ls.length&&ls.every(l=>/飲み放題/.test(l.opt||''));F.toast((nm.length?nm[0]+(nm.length>1?` ほか${nm.length-1}件`:''):ids.length+'件')+' を提供済みにしました','元に戻す',()=>mark(ids,'受付'))}
  else if(a==='calldone'){gone.add(d.id);drawF();(async()=>{for(let i=0;i<4;i++){try{while(await F.send({a:'calldone',id:d.id})===null)await nap(150);if(DEMO)C.load();return drawF()}catch{await nap(1500)}}gone.delete(d.id);drawF();F.toast('「対応した」を送れませんでした。もう一度押してください')})()}
  else if(a==='stock')run({a:'stock',id:d.id,st:d.s});
  else if(a==='lfm'||a==='lfp'){const m=F.d.menu.find(x=>x.id===d.id);if(!m)return;const n=Math.max(0,(m.left??0)+(a==='lfp'?1:-1));run({a:'left',id:d.id,n})}
