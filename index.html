@@ -928,7 +928,7 @@ const cartV=()=>{const alc=cart.some(c=>c.alc),quick=C.d.menu.find(m=>m.ok&&m.ta
  ${err?`<p class="err" role="alert">${E(err)}</p>`:''}<div class="act"><button class="pri" data-a="order" ${wait?'disabled':''}>${wait?'送っています…':'この内容で注文する'}</button></div>`:''}`};
 /* 同じ品（品名・選択肢・単価が同じ）を1行にまとめる。取消は別行 */
 /* タブの並び順。ここにない分類（飲み放題・コースなど）は後ろに元の順で並ぶ */
-const CORD=['名物','今月のおすすめ','焼鳥','馬刺し','酒の肴','揚げ物','サラダ・箸休め','鉄板','鍋','ごはんもの','甘味','お酒','日本酒','ソフトドリンク'];
+const CORD=['名物','今月のおすすめ','焼鳥','馬刺し','酒の肴','揚げ物','サラダ・箸休め','鉄板','鍋','ごはんもの','お子様メニュー','甘味','お酒','日本酒','ソフトドリンク'];
 const csort=a=>{const r=c=>{const i=CORD.indexOf(c);return i<0?99:i};return [...a].sort((x,y)=>r(x)-r(y))};
 /* タブの最初に出す一言 */
 const CNOTE={'日本酒':'当店の日本酒は、すべて東京農業大学（農大）ゆかりの酒蔵・農大OBが造るお酒です。'};
