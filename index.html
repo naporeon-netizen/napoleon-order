@@ -880,7 +880,6 @@ const SK={get(){try{return localStorage.getItem('napo-staff')||''}catch{return '
 if(!DEMO&&H.get('staff'))SK.set(H.get('staff'));
 const REAL=DEMO&&API?SK.get():'';
 let me=DEMO?{t:'C1',k:'d'}:{t:H.get('t'),k:H.get('k')},cart=[],cartKey='',oid=uid(),pick=null,err='',adult=false,wait=false,noAsk=false,said={};
-const reopen=()=>{keep.set('napo-ses',null);C.again=true;location.reload()};
 const C=App('cust',()=>me,DEMO?1500:15000,()=>drawC());
 /* ラストオーダー10分前・LO・終了の切り替わりで、メニューを描き直す（カートなどを開いているときは待つ） */
 let loS='';setInterval(()=>{const n=C.d&&C.d.nomi;if(!n)return;const t=C.now(),s=[n.open&&n.lo-t<=10*6e4,t<n.lo,t<n.end].join();if(s!==loS){const first=!loS;loS=s;if(!first&&!C.modal&&!document.hidden)drawC()}},15000);
@@ -890,9 +889,9 @@ const man=m=>C.d.menu.find(x=>x.id===m);
 const seal=d=>{const o=keep.get('napo-ses');if(o)keep.set('napo-ses',{...o,at:Date.now()})};
 function drawC(){
  const d=C.d,r=C.root;if(C.modal===revV&&$('.veil',r))return;
- if(C.fatal||!d){r.innerHTML=`<div class="msg" style="color:var(--ink)"><h2 class="min">${C.bye?'ご来店<br>ありがとうございました':C.fatal?'席のQRコードから<br>お入りください':C.off?'つながりませんでした':'メニューを開いています'}</h2><p>${E(C.fatal||(C.off?'電波を確認しています。そのままお待ちください。':''))}</p>${C.bye&&REVIEW_URL&&ate.length?'<div class="act"><button class="sec" style="flex:1" data-a="rev">今日の感想を書く</button></div>':''}${C.bye?'<button class="note" style="text-decoration:underline;margin-top:18px" data-a="reopen">スタッフの案内で、もう一度注文する</button>':''}</div>`;return}
- if(!DEMO){if(me.ses&&me.ses!==d.ses){C.bye=true;seal(d);C.fatal='続けてご注文のときは、卓のQRコードを読み取り直してください。';if(C.modal!==revV){C.modal=null;C.sheet()}C.load=()=>{};return drawC()}me.ses=d.ses;
-  const o=keep.get('napo-ses');if(!H.get('s')&&!C.again&&o&&o.t===d.t&&o.ses&&o.ses!==d.ses&&Date.now()-o.at<108e5){C.bye=true;C.load=()=>{};C.fatal='お会計は済んでいます。続けてご注文のときは、スタッフにお声がけください。';return drawC()}
+ if(C.fatal||!d){r.innerHTML=`<div class="msg" style="color:var(--ink)"><h2 class="min">${C.bye?'ご来店<br>ありがとうございました':C.fatal?'席のQRコードから<br>お入りください':C.off?'つながりませんでした':'メニューを開いています'}</h2><p>${E(C.fatal||(C.off?'電波を確認しています。そのままお待ちください。':''))}</p>${C.bye&&REVIEW_URL&&ate.length?'<div class="act"><button class="sec" style="flex:1" data-a="rev">今日の感想を書く</button></div>':''}</div>`;return}
+ if(!DEMO){if(me.ses&&me.ses!==d.ses){C.bye=true;seal(d);C.fatal='お席を移った方は、新しい卓のQRコードを読み取ってください。お会計のあとのご注文は、スタッフが承ります。';if(C.modal!==revV){C.modal=null;C.sheet()}C.load=()=>{};return drawC()}me.ses=d.ses;
+  const o=keep.get('napo-ses');if(o&&o.t===d.t&&o.ses&&o.ses!==d.ses&&bizDay(o.at)===bizDay(C.now())){C.bye=true;C.load=()=>{};C.fatal='お会計は済んでいます。続けてのご注文は、スタッフが承ります。お声がけください。';return drawC()}
   if(d.ses)keep.set('napo-ses',{t:d.t,ses:d.ses,at:Date.now()})}
  if(!C.bye)ate=[...new Set(d.lines.filter(l=>l.st!=='取消').map(l=>l.name))].slice(0,10);
  const key=d.t+d.ses;if(d.ses&&cartKey===d.t){cartKey=key;save()}
@@ -994,7 +993,6 @@ C.on=async(a,d)=>{
  if(a==='kanpai'){try{while(await C.send({a:'kanpai',ses:C.d.ses})===null)await nap(150);C.toast('まとめてお出しします')}catch(e){C.toast(e.message)}DEMO&&F.load();return}
  if(a==='one'){const r=okaw().find(x=>x.l.id===d.id);if(r){put(r.m,r.o.map(c=>c.n),r.m.price+r.o.reduce((s,c)=>s+(c.d||0),0),1);drawC()}return}
  if(a==='x'){C.hide();drawC()}
- else if(a==='reopen')reopen();
  else if(a==='rev'){C.show(revV)}
  else if(a==='revpick'){const L=R.sel[d.g],k=L.indexOf(d.n),one=d.g==='who'||d.g==='next';if(one)L.length=0;if(k<0)L.push(d.n);else if(!one)L.splice(k,1);
   for(const b of C.root.querySelectorAll(`[data-g="${d.g}"]`))b.setAttribute('aria-pressed',L.includes(b.dataset.n));reput()}
